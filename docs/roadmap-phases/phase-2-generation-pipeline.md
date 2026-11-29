@@ -41,11 +41,13 @@ specs/<service>-service-v<N>.yaml
 
 Nothing in `src/generated/` changes unless every step passes. [docs/generation-pipeline.md](../generation-pipeline.md) explains each step, the drift check and the upgrade procedure.
 
-`openapi-ts.config.mjs` holds only the options that every spec shares: the plugins and the `.js` import extension. The input and the output folder are given on each run, so adding a spec needs no edit:
+`openapi-ts.config.mjs` holds only the options that every spec shares: the plugins and the `.js` import extension (`module.extension`, which `generate` applies by giving hey-api the output folder as `{ path }`). The input and the output folder are given on each run, so adding a spec needs no edit:
 
 ```
 npx openapi-ts -i ./specs/orders-service-v1.yaml -o src/generated/orders-service-v1
 ```
+
+That is the shape of one run, not a command to type: a plain `-o <folder>` replaces the `output` options of the file (so `module.extension` is dropped). `npm run generate` passes the folder as `{ path }`, which merges with them.
 
 Three details found while setting this up ([0002](../decisions/0002-generator.md#phase-2-setup-alp-17)):
 

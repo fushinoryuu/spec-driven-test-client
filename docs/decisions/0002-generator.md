@@ -36,13 +36,13 @@ export default {
 };
 ```
 
-The configuration holds only the options that every spec shares. The input and the output folder are given on each run (`npx openapi-ts -i ./specs/orders-service-v1.yaml -o <folder>`), so adding a spec needs no edit. See [the Phase 2 setup](#phase-2-setup-alp-17).
+The configuration holds only the options that every spec shares. The input and the output folder are given on each run by `npm run generate`, so adding a spec needs no edit. It gives the folder as `{ path }` so that it merges with the `output` options above. A plain `-o <folder>` on the hey-api command line replaces them (found in ALP-24), so the command is not used by hand. See [the Phase 2 setup](#phase-2-setup-alp-17).
 
 | Option                | Value                         | Why                                                                                                                                                                                                  |
 | --------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `operations.strategy` | `byTags`                      | One class per spec tag (`Orders`, `Version`), so the facade groups by tag.                                                                                                                           |
 | `paramsStructure`     | `flat`                        | One request object whose fields are the path, query and header parameters and the body, for example `getOrder({ orderId })`. The default (`grouped`) nests them as `{ path, query, headers, body }`. |
-| `module.extension`    | `.js`                         | Generated relative imports carry the extension that `NodeNext` requires.                                                                                                                             |
+| `module.extension`    | `.js`                         | Generated relative imports carry the extension that `NodeNext` requires. Set here, so it does not depend on the `moduleResolution` rule hey-api falls back to when it is unset.                      |
 | `throwOnError`        | left at its default (`false`) | A non-2xx status returns `{ error, response }` instead of throwing, which is what [0010](0010-call-shape.md) needs.                                                                                  |
 
 Other generated shapes worth knowing about:
@@ -106,7 +106,7 @@ All five candidates read the spec without warnings (OpenAPI Generator's `validat
 
 ## Consequences
 
-- **`NodeNext` works with the chosen generator.** `module.extension: '.js'` makes hey-api emit `.js` on every relative import, and the output typechecks under the repo's `NodeNext` settings. No change to `tsconfig.json` module settings is needed.
+- **`NodeNext` works with the chosen generator.** `module.extension: '.js'` makes hey-api emit `.js` on every relative import (`npm run generate` passes the output as `{ path }`, so the option applies; a test sets another extension and sees it in the imports), and the output typechecks under the repo's `NodeNext` settings. No change to `tsconfig.json` module settings is needed.
 - **`tsconfig.json` needs `"DOM"` in `lib`** when the generated code is added in Phase 2. The root `lib` is `["ES2023"]`, and hey-api's client refers to `BodyInit`, which `@types/node` does not declare (two errors without it, none with it). Add `"DOM"` in the same PR that commits the first generated client.
 - **No Java anywhere.** No Java requirement goes in the README, CI needs nothing beyond Node, and Phase 0 task 4 (the Java requirement) does not apply.
 - **Facade mapping works.** `spikes/generator/probes/facade-types.ts` maps the generated classes to the call shape of [0010](0010-call-shape.md) with mapped types and typechecks, including `@ts-expect-error` cases for a missing required field, an unknown operation, a missing required header and an argument passed to an operation with no parameters. The facade passes its `client` as the second argument and sets nothing per endpoint. Operations with no parameters take the options as their only argument, so the mapped type has to tell the two cases apart.
