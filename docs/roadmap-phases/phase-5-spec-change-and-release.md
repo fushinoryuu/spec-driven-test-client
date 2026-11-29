@@ -2,6 +2,21 @@
 
 The library's promise is that keeping it current is cheap. This phase turns "update the spec, regenerate, publish" into an automated, reviewable, versioned workflow, and rehearses it end to end with the Storefront backend.
 
+This document is the detailed task list. The work is built in slices that follow the backend's, with the Orders service first (see [Slices in the roadmap](../ROADMAP.md#slices)). The table below says which slice takes each part, and a box is ticked in the slice that finishes it.
+
+## Slices
+
+| Part of this plan                  | Slice                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Spec copy                       | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
+| 2. Spec diff and breaking changes  | After E                                                                                                                                    |
+| 3. Versioning and changelog        | After E. The `0.x` versions before it are bumped by hand                                                                                   |
+| 4. CI                              | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
+| 5. Release workflow                | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
+| 6. Example consumer                | E                                                                                                                                          |
+| 7. Rehearse the demo               | After E                                                                                                                                    |
+| 8. Generator and template upgrades | After E                                                                                                                                    |
+
 ## Goals
 
 - A documented, scripted path from a changed spec to a published package version.
@@ -70,7 +85,7 @@ The library's promise is that keeping it current is cheap. This phase turns "upd
 
 ### 5. Release workflow
 
-The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in Phase 3. This task finishes the release path.
+The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in slice A (Phase 3 tasks). This task finishes the release path.
 
 - [ ] Check the tarball dry run still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
 - [ ] Release workflow: on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.

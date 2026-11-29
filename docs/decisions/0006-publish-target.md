@@ -1,8 +1,8 @@
 # 0006: Publish target
 
-- Status: Provisional, leaning to public npm. Confirmed in Phase 3, before the first `0.x` publish.
+- Status: Provisional, leaning to public npm. Confirmed in the ticket that publishes `0.1.0` (slice A), before the first publish.
 - Date: 2026-10-30
-- Updated: 2026-11-09 (publishing moved from Phase 5 to Phase 3)
+- Updated: 2026-11-29 (ALP-31). The name, the fallback and the license are decided, and the first publish is slice A. 2026-11-09: publishing moved from Phase 5 to Phase 3.
 
 ## Context
 
@@ -25,6 +25,12 @@ Why it leans that way:
 - Consumers need no configuration. `npm install` reads the default registry, so a test project's `package.json` and `.npmrc` stay as they are.
 - npm can use more than one registry at the same time, because a scope can be mapped to its own registry in `.npmrc` (for example `@owner:registry=https://npm.pkg.github.com`). GitHub Packages relies on that: the package must be scoped, and installing it needs that mapping plus an authentication token, even for a public package. That is one more setup step for every consumer and every CI job.
 
+Decided on 2026-11-29 (ALP-31), with the facts that were checked that day:
+
+- **The name is `spec-driven-test-client`**, unscoped, so people can find it by search. A request for it and for `@fushinoryuu/spec-driven-test-client` both returned 404 from the npm registry, so both were free. If npm refuses the unscoped name at publish time (it can refuse a name too close to an existing one), the fallback is `@fushinoryuu/spec-driven-test-client`, and the README and the docs change with it.
+- **The license is `GPL-3.0-only`**, and the maintainer accepts that it is public with the package.
+- **The first publish is `0.1.0`, with the Orders service only** (slice A in the [roadmap](../ROADMAP.md#slices), decision record 0004). The record stays provisional until that ticket, which checks the provenance support and the cost at that time and sets the status to Accepted.
+
 Until then:
 
 - `package.json` keeps `"private": true`, so nothing can be published by accident.
@@ -35,4 +41,4 @@ Until then:
 
 - If GitHub Packages is chosen, the package name changes to a scoped name, which touches `package.json`, the README and the docs.
 - If public npm is chosen, the name must be checked for availability first, and the license (`GPL-3.0-only`) is public with the package.
-- Phase 3 updates this record's status to Accepted, confirms or reverses the leaning, and adds the facts checked at that time.
+- The ticket that publishes `0.1.0` updates this record's status to Accepted, confirms or reverses the leaning, and adds the facts checked at that time.

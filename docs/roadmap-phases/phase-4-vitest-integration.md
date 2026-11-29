@@ -2,7 +2,21 @@
 
 Make writing an integration test feel easy and safe. This phase adds the vitest setup, fixtures, test data helpers, and example suites that show what the library is for. It also proves the main promise: because tests are written against generated types, a spec change that breaks a call fails at typecheck time, before any request is sent.
 
-The helpers are part of the published package (`spec-driven-test-client/testing`), so a project that tests a real service can use them. The package is already published as `0.x` versions from Phase 3, so this phase adds the `./testing` export and the `vitest` peer dependency and releases the next `0.x` version with them. The tests of the Storefront services live in the backend project, like the tests of any real service, and consume the package. This repository proves the toolkit against a small in-process stub service, with no cloud and no secrets, and the example consumer (Phase 5) is the template for the backend's setup.
+The helpers are part of the published package (`spec-driven-test-client/testing`), so a project that tests a real service can use them. The package is already published as `0.x` versions from slice A, so this phase adds the `./testing` export and the `vitest` peer dependency and releases the next `0.x` version with them. The tests of the Storefront services live in the backend project, like the tests of any real service, and consume the package. This repository proves the toolkit against a small in-process stub service, with no cloud and no secrets, and the example consumer (Phase 5) is the template for the backend's setup.
+
+This document is the detailed task list. The work is built in slices that follow the backend's, with the Orders service first (see [Slices in the roadmap](../ROADMAP.md#slices)). The table below says which slice takes each part, and a box is ticked in the slice that finishes it.
+
+## Slices
+
+| Part of this plan                  | Slice                                                                                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Vitest configuration            | C: the defaults for suites that call a service. E: the `smoke` and `full` recipe and its documentation. The `npm run test:examples` split waits for the stub service                                      |
+| 2. Global setup                    | C: the target, the keys, the version check and the protected-environment refusal. B: the warm-up. D: resolving flags. After E: acquiring tokens (stretch)                                                 |
+| 3. Fixtures                        | C: `api`, `uid`, `cleanup` and `ctx`. D: `flags`                                                                                                                                                          |
+| 4. Assertion helpers               | A: `expectStatus` and `expectProblem` (they are part of Phase 3). C: `expectEventually`                                                                                                                   |
+| 5. Test data builders              | C                                                                                                                                                                                                         |
+| 6. Stub service and example suites | After E. **The stub service is deferred** so the first publish does not wait for it. Slice A has the first Orders examples against the mocks, and the backend's own suites show the real services working |
+| 7. Prove compile-time safety       | After E. It runs against the Storefront-shaped examples, which slice A starts                                                                                                                             |
 
 ## Goals
 
