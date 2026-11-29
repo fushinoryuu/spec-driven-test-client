@@ -97,7 +97,7 @@ npm run generate -- --service orders-service-v1
 - Generated code is committed and never edited by hand ([decision record 0003](docs/decisions/0003-generated-code-in-git.md)). It is excluded from lint and format, and included in the typecheck. A spec change shows up as a generated diff.
 - Every folder carries its own copy of the hey-api runtime (`client/` and `core/`, about 1,700 non-blank lines), so the six Storefront folders are about 12,400 non-blank lines. They are identical, and a test asserts it ([decision record 0011](docs/decisions/0011-naming-across-services.md)).
 - The work folder `.generate-<random>/` is created in the repository root and removed at the end. It is gitignored and is left behind only if a run is killed.
-- `npm run generate:check` regenerates into a temporary folder, with the same generator version and options, and compares it with `src/generated/`. It fails with the files that changed, are missing or are extra, and never writes to `src/generated/`. Line endings do not count. It also runs as a test, so a stale or hand-edited tree fails `npm test`.
+- `npm run generate:check` regenerates into a temporary folder, with the same generator version and options, and compares it with `src/generated/`. It fails with the files that changed, are missing or are extra, and never writes to `src/generated/`. Line endings do not count. It runs as a step of CI and as a test, so a stale or hand-edited tree fails both.
 - Upgrading hey-api is a change of the pinned version, a regenerate, and a pull request with the generated diff. The steps are in [docs/generation-pipeline.md](docs/generation-pipeline.md), which also draws the pipeline ([decision record 0008](docs/decisions/0008-custom-generator-templates.md)).
 
 ## Checking a stage

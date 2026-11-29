@@ -41,11 +41,13 @@ specs/<service>-service-v<N>.yaml
 
 Nothing in `src/generated/` changes unless every step passes. [docs/generation-pipeline.md](../generation-pipeline.md) explains each step, the drift check and the upgrade procedure.
 
-`openapi-ts.config.mjs` holds only the options that every spec shares: the plugins and the `.js` import extension. The input and the output folder are given on each run, so adding a spec needs no edit:
+`openapi-ts.config.mjs` holds only the options that every spec shares: the plugins and the `.js` import extension (`module.extension`, which `generate` applies by giving hey-api the output folder as `{ path }`). The input and the output folder are given on each run, so adding a spec needs no edit:
 
 ```
 npx openapi-ts -i ./specs/orders-service-v1.yaml -o src/generated/orders-service-v1
 ```
+
+That is the shape of one run, not a command to type: a plain `-o <folder>` replaces the `output` options of the file (so `module.extension` is dropped). `npm run generate` passes the folder as `{ path }`, which merges with them.
 
 Three details found while setting this up ([0002](../decisions/0002-generator.md#phase-2-setup-alp-17)):
 
@@ -91,7 +93,9 @@ There is no formatter step: generated code is excluded from lint and format ([00
 
 - [x] Fails with a clear diff summary when committed output is stale or hand-edited. It lists the files that changed (with the first line that differs), the files that are missing and the files that are extra.
 - [x] Uses the same generator version and options as `generate` (it calls the same function), so a changed version or option shows up as drift.
-- [ ] Is used by CI (Phase 5) and as a pre-push hook if wanted. Today it runs as a test (`npm test` checks the real `src/generated/`), and the CI step and the hook are Phase 5.
+- [ ] Is used by CI and as a pre-push hook if wanted.
+    - [x] CI: `ci.yaml` runs `npm run generate:check` on every push to `main` and every pull request, and `npm test` also checks the real `src/generated/`.
+    - [ ] The pre-push hook is Phase 5, and optional.
 - [x] Ignores harmless differences such as line endings.
 
 ### 5. Multi-service support

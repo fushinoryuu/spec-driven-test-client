@@ -212,7 +212,8 @@ async function runGenerator(root: string, input: string, output: string): Promis
     try {
         const contexts = await createClient({
             input,
-            output,
+            // An object, so it merges with the `output` of the configuration file. A string would replace it and drop its options.
+            output: { path: output },
             // Not the working directory's: the shared options are the repository's, wherever this runs from.
             configFile: path.join(root, 'openapi-ts.config.mjs'),
             // `file: false` stops it from writing a crash log into the working directory.

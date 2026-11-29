@@ -85,7 +85,7 @@ A consuming project points the same tests at an environment with `TEST_ENV=dev` 
 - [x] `@hey-api/openapi-ts` as a dev dependency, pinned to an exact version, with one shared configuration (`openapi-ts.config.mjs`)
 - [x] One generator run per spec, output to `src/generated/<service>-service-v<N>/` (decision record 0011)
 - [x] `generate` script with check, generate, typecheck and swap steps (`npm run generate`)
-- [x] `generate:check` that fails when committed output is stale (it also runs as a test; the CI step is Phase 5)
+- [x] `generate:check` that fails when committed output is stale (it runs as a CI step and as a test; the pre-push hook is Phase 5)
 - [x] Determinism test: two runs, identical output
 - [x] Several API versions of one service generated side by side (`<service>-service-v<N>.yaml`), proven with fixture specs (decision record 0013)
 - [ ] Custom generator plugins only if the Phase 2 decision rule justifies them (default is none, decision record 0008)

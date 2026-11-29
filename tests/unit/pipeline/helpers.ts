@@ -42,6 +42,20 @@ export function useWorkspace(): Workspace {
     return workspace;
 }
 
+/**
+ * A second stand-in root next to the workspace's, with its own copy of the configuration changed by `edit`.
+ * hey-api keeps a configuration file it has loaded for the rest of the process, so a test that needs
+ * another configuration needs another root.
+ */
+export async function makeRoot(workspace: Workspace, name: string, edit: (config: string) => string): Promise<string> {
+    const root = path.join(workspace.work, name);
+    await mkdir(root);
+    await writeFile(path.join(root, 'tsconfig.json'), JSON.stringify({ extends: path.join(ROOT, 'tsconfig.json') }));
+    await symlink(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'junction');
+    await writeFile(path.join(root, 'openapi-ts.config.mjs'), edit(await readFile(path.join(ROOT, 'openapi-ts.config.mjs'), 'utf8')));
+    return root;
+}
+
 export async function addFixture(workspace: Workspace, fixture: string): Promise<void> {
     await cp(path.join(FIXTURES, fixture), path.join(workspace.specsDir, fixture));
 }

@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-30
-- Updated: 2026-11-28 (ALP-19). `generate:check` is built, and the files that change the output are the hey-api ones, not the OpenAPI Generator ones.
+- Updated: 2026-11-29 (ALP-19, ALP-24). `generate:check` is built and runs in CI, and the files that change the output are the hey-api ones, not the OpenAPI Generator ones.
 
 ## Context
 
@@ -16,7 +16,7 @@ The generator turns each spec into TypeScript under `src/generated/<service>/`. 
 
 ## Decision
 
-Commit `src/generated/`. `npm run generate:check` regenerates into a temporary folder and fails when the committed output differs, so stale or hand-edited generated code cannot be merged. CI runs it on every pull request (Phase 5), and always when `package.json`, `package-lock.json` or `openapi-ts.config.mjs` change, because the generator version and its options decide the output. Until then a test runs it against the real `src/generated/`.
+Commit `src/generated/`. `npm run generate:check` regenerates into a temporary folder and fails when the committed output differs, so stale or hand-edited generated code cannot be merged. CI runs it on every push to `main` and every pull request, with no path filter, so it always runs when `package.json`, `package-lock.json` or `openapi-ts.config.mjs` change, because the generator version and its options decide the output. A test also runs it against the real `src/generated/`.
 
 Generated code is typechecked but excluded from ESLint and Prettier, so formatting rules never fight the generator. `.gitignore` must not ignore `src/generated/`.
 
