@@ -1,9 +1,9 @@
-import { appendFile, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkGenerated, compareTrees, formatDrift, hasDrift, runCli } from '../../../scripts/check-generated.ts';
 import { generate } from '../../../scripts/generate.ts';
-import { addFixture, generateCommitted, leftoverWorkFolders, readTree, ROOT, skipTypecheck, useWorkspace, WIDGET_FIXTURES } from './helpers.ts';
+import { addFixture, generateCommitted, leftoverWorkFolders, makeRoot, readTree, ROOT, skipTypecheck, useWorkspace, WIDGET_FIXTURES } from './helpers.ts';
 
 const workspace = useWorkspace();
 
@@ -144,11 +144,7 @@ describe('checkGenerated', () => {
         await addFixture(workspace, 'widgets-service-v1.yaml');
         // The committed code is generated with grouped parameters, and the options of the library (flat parameters) are what the check uses.
         // A second root is needed because hey-api keeps a configuration file it has loaded for the rest of the process.
-        const other = path.join(workspace.work, 'grouped-root');
-        await mkdir(other);
-        await writeFile(path.join(other, 'tsconfig.json'), JSON.stringify({ extends: path.join(ROOT, 'tsconfig.json') }));
-        await symlink(path.join(ROOT, 'node_modules'), path.join(other, 'node_modules'), 'junction');
-        await writeFile(path.join(other, 'openapi-ts.config.mjs'), (await readFile(path.join(ROOT, 'openapi-ts.config.mjs'), 'utf8')).replace("paramsStructure: 'flat'", "paramsStructure: 'grouped'"));
+        const other = await makeRoot(workspace, 'grouped-root', (config) => config.replace("paramsStructure: 'flat'", "paramsStructure: 'grouped'"));
         await generate({ root: other, specsDir: workspace.specsDir, outDir: workspace.outDir, typecheck: skipTypecheck });
 
         const { drift } = await check();
