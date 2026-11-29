@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-30
+- Updated: 2026-11-29 (ALP-31). The mapping is written for the hey-api classes, and the registry is explicit, with Orders only in `0.1.0`.
 
 ## Context
 
@@ -9,7 +10,7 @@ The generator emits one API class per spec tag, each taking a configuration obje
 
 ## Options considered
 
-1. **Runtime facade with mapped types over the generated API classes.** At run time, the facade creates the classes lazily and wraps each method. At type level, mapped types take the generated module's `*Api` classes, strip the suffix and rewrite each method signature to the library's call shape ([0010](0010-call-shape.md)). No second code generator.
+1. **Runtime facade with mapped types over the generated API classes.** At run time, the facade passes each service version's client to the generated static methods and wraps each method. At type level, mapped types take the exported classes of the generated module (one per tag, with no suffix, see [0011](0011-naming-across-services.md)), lower-case the first letter of each name and rewrite each method signature to the library's call shape ([0010](0010-call-shape.md)). No second code generator.
 2. **Generate the facade as code.** A second generation step writes a typed facade file. Types are simple, but there is another generated artifact to keep in sync and to check for drift.
 3. **Use the generated classes directly.** No facade code, but every test builds configuration, auth and classes itself, and the call shape is whatever the generator emits.
 4. **Hand-write a wrapper per endpoint.** Simple types, but every spec change needs a facade change, which defeats the purpose.
@@ -29,7 +30,8 @@ Transport concerns (auth, correlation id, timeouts, the protected-environment gu
 
 ## Consequences
 
-- The mapped types depend on how the chosen generator exports its classes. The spike ([0002](0002-generator.md)) must verify the mapping works with its output.
+- The mapped types depend on how the generator exports its classes. A probe in [0011](0011-naming-across-services.md) showed the mapping works with hey-api's output, and the facade's type tests keep it checked.
+- **The registry is explicit** (decided in ALP-31): one line per service, each mapping to the generated module of every version. The first published version, `0.1.0`, registers the Orders service only, and the build includes only the registered services. The other generated folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds their service. Discovering the services from `src/generated/*` is possible later, and is what makes "adding a service" no registry line at all.
 - Mapped types can become brittle. They stay small and are covered by `expectTypeOf` tests. If inference breaks down, the fallback is a one-line-per-group registry (still no per-endpoint code).
 - A versioned service has one more segment between the service and the group (`apitest.ordersService.v1.orders.getOrder`, `apitest.ordersService.v0.operations.getVersion`). Every Storefront service is versioned. A spec file with no suffix has no version segment, which stays supported for services that are not versioned. The rules are decision record 0013, written in Phase 2.
 - Adding a service is one registry line. Adding an operation needs only a spec change and a regenerate.
