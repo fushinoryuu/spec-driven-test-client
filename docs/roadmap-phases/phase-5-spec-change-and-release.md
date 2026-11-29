@@ -61,7 +61,7 @@ The library's promise is that keeping it current is cheap. This phase turns "upd
 
 ### 4. CI
 
-- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests, and `generate:check`. Set up Java (or use Docker) and cache the generator jar. `generate:check` uses the same generator version, options, and template folder as `generate`, and any change under `openapitools.json` or `templates/` always runs it.
+- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` already runs there (ALP-24), with no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. Set up Java (or use Docker) and cache the generator jar.
 - [ ] **Spec PR job:** runs the diff, comments the result, and fails if a breaking change is not accompanied by a major version bump.
 - [ ] **Examples:** `ci.yml` also runs the example suites against the stub service (`npm run test:examples`), which needs no cloud and no secrets. The scheduled `smoke` run against `prod` and the `full` run against `dev` are jobs of the backend project, which installs this package. `docs/backend-setup.md` gives it a recipe: the vitest projects from Phase 4; the secrets each job needs (the `prod` `tests` key for the scheduled smoke job, the `admin` key stored separately and used only by `full` jobs that need it, the read-only LaunchDarkly token, and never the `services` key); an allowance for the Aurora warm-up in the timeout of `full` jobs; and uploading JUnit or JSON results. Stretch: if a real identity provider is used, its client secrets are stored the same way, one per caller type.
 - [ ] Never run write tests against a protected environment in CI.

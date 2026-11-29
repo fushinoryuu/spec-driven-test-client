@@ -31,6 +31,8 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm run generate:check
+
       - run: npm test -- --coverage
 
       - name: Comment on the PR with the coverage report

@@ -61,7 +61,7 @@ generate:check failed. src/generated/ does not match what the specs generate.
 Run `npm run generate` and commit the result. Do not edit generated files by hand: change the spec, the generator options or the facade instead.
 ```
 
-**Where it runs.** Today it runs as a test: [tests/unit/pipeline/check-generated.test.ts](../tests/unit/pipeline/check-generated.test.ts) checks the real `specs/` against the real `src/generated/`, so `npm test` (and so CI) fails on a stale or hand-edited tree. Running `generate:check` itself in CI, and as a pre-push hook if wanted, is Phase 5.
+**Where it runs.** It is a step of CI ([.github/workflows/ci.yaml](../.github/workflows/ci.yaml), after the typecheck), so a pull request with a stale or hand-edited tree fails with the file list. It also runs as a test: [tests/unit/pipeline/check-generated.test.ts](../tests/unit/pipeline/check-generated.test.ts) checks the real `specs/` against the real `src/generated/`, so `npm test` fails on a stale or hand-edited tree before anything is pushed. A pre-push hook, if wanted, is Phase 5.
 
 ## Adding or changing a spec
 

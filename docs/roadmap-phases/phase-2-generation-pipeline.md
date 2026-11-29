@@ -93,7 +93,9 @@ There is no formatter step: generated code is excluded from lint and format ([00
 
 - [x] Fails with a clear diff summary when committed output is stale or hand-edited. It lists the files that changed (with the first line that differs), the files that are missing and the files that are extra.
 - [x] Uses the same generator version and options as `generate` (it calls the same function), so a changed version or option shows up as drift.
-- [ ] Is used by CI (Phase 5) and as a pre-push hook if wanted. Today it runs as a test (`npm test` checks the real `src/generated/`), and the CI step and the hook are Phase 5.
+- [ ] Is used by CI and as a pre-push hook if wanted.
+    - [x] CI: `ci.yaml` runs `npm run generate:check` on every push to `main` and every pull request, and `npm test` also checks the real `src/generated/`.
+    - [ ] The pre-push hook is Phase 5, and optional.
 - [x] Ignores harmless differences such as line endings.
 
 ### 5. Multi-service support
