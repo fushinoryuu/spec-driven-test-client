@@ -6,20 +6,20 @@ This document is the detailed task list. The work is built in slices that follow
 
 ## Slices
 
-| Part of this plan                                                 | Slice                                                                                                                      |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Call shape, errors and negative testing (`expectStatus`)          | A                                                                                                                          |
-| Facade over generated classes, versioned services                 | A, with an explicit registry that holds Orders only in `0.1.0`                                                             |
-| The version check against `GET /v0/version`                       | C, in global setup                                                                                                         |
-| Environments                                                      | A: static config, `TEST_ENV` and a base URL override per service. E: the stage manifest                                    |
-| Auth                                                              | A: the static key and none, for the `tests` caller. D: the `admin` caller. After E: bearer, custom function, token caching |
-| Stretch: bearer token acquisition and refresh                     | After E, optional                                                                                                          |
-| Transport and middleware                                          | A: correlation id and timeouts. After E: redacted logging and opt-in retries                                               |
-| Protected-environment guard                                       | A                                                                                                                          |
-| Warm-up for cold dependencies, the 503 and `Retry-After` handling | B                                                                                                                          |
-| Feature flags                                                     | D                                                                                                                          |
-| What the Storefront drafts need from the facade                   | A: response headers readable. B: the `Retry-After` helper and the 503. D: caller types in prose, the flag-off 404          |
-| Build and publish                                                 | A, except the `./testing` subpath, which arrives with the helpers in C                                                     |
+| Part of this plan                                                         | Slice                                                                                                                      |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Call shape, errors and negative testing (`expectStatus`, `expectProblem`) | A                                                                                                                          |
+| Facade over generated classes, versioned services                         | A, with an explicit registry that holds Orders only in `0.1.0`                                                             |
+| The version check against `GET /v0/version`                               | C, in global setup                                                                                                         |
+| Environments                                                              | A: static config, `TEST_ENV` and a base URL override per service. E: the stage manifest                                    |
+| Auth                                                                      | A: the static key and none, for the `tests` caller. D: the `admin` caller. After E: bearer, custom function, token caching |
+| Stretch: bearer token acquisition and refresh                             | After E, optional                                                                                                          |
+| Transport and middleware                                                  | A: correlation id and timeouts. After E: redacted logging and opt-in retries                                               |
+| Protected-environment guard                                               | A                                                                                                                          |
+| Warm-up for cold dependencies, the 503 and `Retry-After` handling         | B                                                                                                                          |
+| Feature flags                                                             | D                                                                                                                          |
+| What the Storefront drafts need from the facade                           | A: response headers readable. B: the `Retry-After` helper and the 503. D: caller types in prose, the flag-off 404          |
+| Build and publish                                                         | A, except the `./testing` subpath, which arrives with the helpers in C                                                     |
 
 ## Goals
 
