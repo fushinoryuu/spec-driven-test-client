@@ -2,6 +2,8 @@
 
 Make the project easy to understand and easy to try. A reader should get the idea in two minutes, see the "update the spec, regenerate, publish" story working, and find every claim backed by something in the repo.
 
+All of this phase comes after slice E (see [Slices in the roadmap](../ROADMAP.md#slices)), and it is worked when it makes sense. The one exception is a short install section in the README (the package name, the install command and one call), which slice A adds when `0.1.0` is published.
+
 ## Goals
 
 - A README that explains the idea, shows it working, and gets someone running quickly.

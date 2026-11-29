@@ -70,7 +70,7 @@ Three details found while setting this up ([0002](../decisions/0002-generator.md
 - [x] Set the plugin options from the Phase 0 spike (`@hey-api/typescript`, `@hey-api/sdk` with `operations.strategy: 'byTags'` and `paramsStructure: 'flat'`, which decision record 0010 needs, and `@hey-api/client-fetch`) and the `.js` import extension that `NodeNext` requires.
 - [x] Decide the two open options and record them in 0002: enums stay string unions, and `date-time` fields stay strings.
 - [x] Check how the generator handles the Storefront specs' `apiKey` security scheme and the required `Idempotency-Key` header on `createOrder`. The key comes from the spec's scheme, and the header is a required request field (0002).
-- [ ] For the Phase 3 stretch goal, check what the generator produces for a bearer (`http`) security scheme in a small test spec.
+- [ ] For the Phase 3 stretch goal, check what the generator produces for a bearer (`http`) security scheme in a small test spec. It is part of the stretch goal, which comes after slice E.
 
 ### 3. The generate script
 
@@ -126,7 +126,7 @@ hey-api has plugins and no templates. The default decision for this project is *
 4. **The spec** (in the backend project): names, tags, `operationId` values and schema shapes are often better fixed at the source.
 5. **A custom plugin**, only when the change must apply inside every generated file or class and none of the above can do it.
 
-Do not use a plugin for things the facade can do, for one-off tweaks, or as a substitute for post-processing. If one is ever justified:
+Do not use a plugin for things the facade can do, for one-off tweaks, or as a substitute for post-processing. The facade ticket of slice A settles whether any is needed: if the facade and the transport hooks cover everything, the three boxes below are closed as "not needed". If one is ever justified:
 
 - [ ] Record in 0008 what was tried at steps 1 to 4 and why it was not enough.
 - [ ] Keep it small, with a comment saying what it changes, why, and which generator version it was written for.

@@ -2,6 +2,25 @@
 
 The generated code gives you one API class per spec tag. This phase wraps it so test authors write `apitest.ordersService.v1.orders.createOrder(...)`, switch environments with one variable, and cannot accidentally write to a protected environment.
 
+This document is the detailed task list. The work is built in slices that follow the backend's, with the Orders service first (see [Slices in the roadmap](../ROADMAP.md#slices)). The table below says which slice takes each part, and a box is ticked in the slice that finishes it.
+
+## Slices
+
+| Part of this plan                                                 | Slice                                                                                                                      |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Call shape, errors and negative testing (`expectStatus`)          | A                                                                                                                          |
+| Facade over generated classes, versioned services                 | A, with an explicit registry that holds Orders only in `0.1.0`                                                             |
+| The version check against `GET /v0/version`                       | C, in global setup                                                                                                         |
+| Environments                                                      | A: static config, `TEST_ENV` and a base URL override per service. E: the stage manifest                                    |
+| Auth                                                              | A: the static key and none, for the `tests` caller. D: the `admin` caller. After E: bearer, custom function, token caching |
+| Stretch: bearer token acquisition and refresh                     | After E, optional                                                                                                          |
+| Transport and middleware                                          | A: correlation id and timeouts. After E: redacted logging and opt-in retries                                               |
+| Protected-environment guard                                       | A                                                                                                                          |
+| Warm-up for cold dependencies, the 503 and `Retry-After` handling | B                                                                                                                          |
+| Feature flags                                                     | D                                                                                                                          |
+| What the Storefront drafts need from the facade                   | A: response headers readable. B: the `Retry-After` helper and the 503. D: caller types in prose, the flag-off 404          |
+| Build and publish                                                 | A, except the `./testing` subpath, which arrives with the helpers in C                                                     |
+
 ## Goals
 
 - A single entry point that exposes every generated service, endpoint group, and operation with full type inference.
@@ -61,14 +80,14 @@ expect(missing.status).toBe(404);
 
 ### Facade over generated classes
 
-The generator emits one class per tag, typically named `<Tag>Api`, each taking a `Configuration`. The facade instantiates them for you and exposes them by lower-cased tag name.
+The generator (hey-api, decision record [0002](../decisions/0002-generator.md)) emits one class per tag in each spec's folder. The class is named after the tag with no suffix (`Orders`, `Products`, `Operations`, see [0011](../decisions/0011-naming-across-services.md)), and its methods are static and named by `operationId`. A method takes the parameters as one flat object and an options object, and sends the request through the `client` of its folder. Each folder has its own copy of the runtime and its own `client` (exported by `client.gen.ts`), configured with `setConfig({ baseUrl, headers, fetch })`, with `interceptors` for request, response and error hooks. A call can also pass its own `client`, and `throwOnError` is false by default. A result is `{ data, error, request?, response? }`, and `response` is missing when there was no HTTP response. The facade holds one client per service version, passes it to the static methods, and exposes the classes by lower-cased tag name.
 
-The facade is step 2 of the Phase 2 decision rule for shaping generated output, and the transport hooks below are step 3. Use them before reaching for custom generator templates.
+The facade is step 2 of the Phase 2 decision rule for shaping generated output, and the transport hooks below are step 3. Use them before reaching for a custom generator plugin.
 
-- [ ] Registry: one line per service mapping a name to the generated module of each of its versions (`ordersService: { v0: () => import('../generated/orders-service-v0'), v1: () => import('../generated/orders-service-v1') }`), or auto-discovery from `src/generated/*`, where the folder name gives the service and the version.
-- [ ] Mapped types so the facade is fully typed with no codegen of its own: take the keys of the generated module that end in `Api`, strip the suffix, lower-case the first letter, and map to `InstanceType` of the class. The mapped type also rewrites each operation's signature to the call shape above (one request object in, response object out). Verify this works with the chosen generator's export style in the Phase 0 spike.
-- [ ] Call normalization: a runtime wrapper around each generated method turns the generator's result into `{ status, headers, data }` without throwing on HTTP statuses. How depends on the generator chosen: call the raw-response variants (fetch-style clients) or turn off status validation (axios-style clients). The hand-written code lives in the wrapper, never per endpoint.
-- [ ] Lazy construction: API classes are created on first access and share one `Configuration` per service per environment.
+- [ ] Registry: one line per service mapping a name to the generated module of each of its versions (`ordersService: { v0: () => import('../generated/orders-service-v0/index.ts'), v1: () => import('../generated/orders-service-v1/index.ts') }`). Slice A uses this explicit registry, so `0.1.0` has Orders only, and the build includes only the registered services (decision record 0004). Auto-discovery from `src/generated/*`, where the folder name gives the service and the version, can replace it later.
+- [ ] Mapped types so the facade is fully typed with no codegen of its own: take the exported classes of the generated module (its `index.ts` exports `Orders` and `Products`, for example), lower-case the first letter of each name, and map every static method to the call shape above (the generated flat parameters and options become one request object in, a response object out). Confirm the mapping with `expectTypeOf` tests in the facade ticket.
+- [ ] Call normalization: a runtime wrapper around each generated method calls it with the version's `client` (and `throwOnError: false`, the default), and turns the generated result into `{ ok, status, headers, data }` without throwing on HTTP statuses. When the result has no `response`, there was no HTTP response (a network error or a timeout), and the wrapper throws the library error. The hand-written code lives in the wrapper, never per endpoint.
+- [ ] Lazy construction: a client is created on first access and shared by every class of one service version in one environment.
 - [ ] Result: adding an operation or a tag to a spec, regenerating, and rebuilding makes it appear in autocomplete with no facade edits. Adding a whole service is one registry line.
 
 ### Versioned services
@@ -83,7 +102,7 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
 
 - [ ] The registry derives the service and its versions from the spec file names (`<service>-service-v<N>.yaml`). Adding a version is dropping in a spec file and regenerating, with no per-version code. A spec file with no suffix is a service with no version segment, kept for fixtures and for services that are not versioned.
 - [ ] Mapped types add the version segment for a versioned service. Each version carries its own request and response types, so a field that exists only in `v2` is a type error on `v1`, and `.v3` on a service with two versions is a type error.
-- [ ] One `Configuration` per service, version and environment. All versions share the service's base URL by default, because the version is part of the path in the spec, and config can override a base URL for one version.
+- [ ] One generated `client` per service, version and environment, configured with `setConfig`. All versions share the service's base URL by default, because the version is part of the path in the spec, and config can override a base URL for one version.
 - [ ] Auth, the protected-environment guard, logging, timeouts and the warm-up hook apply to every version of a service the same way, with per-version overrides only where config sets them.
 - [ ] A clear error when a version is unknown at run time (for example a version named in a base URL override), listing the versions that exist.
 - [ ] **Version check.** The readiness check and global setup compare each entry of `specVersions` (from `GET /v0/version`) with the `info.version` of the spec whose file suffix matches the key. They match by suffix, never by the major of `info.version`, because the 0.x business drafts use `/v1`. A prefix that the service serves but the library has no spec for, or the other way round, is reported.
@@ -158,7 +177,7 @@ Real services usually use bearer tokens, not API keys. When no API key is config
 
 ### Transport and middleware
 
-Whichever generator the spike picks has a hook for a custom transport: the `typescript-fetch` runtime accepts a custom `fetchApi` and middleware in its `Configuration`, and axios-based clients accept an axios instance with interceptors. Use that hook, not a fork of the runtime. Confirm the exact option names during the spike.
+The `client` of each generated folder is the hook for a custom transport: its config takes a custom `fetch`, and `client.interceptors` has request, response and error hooks. Use them, not a fork of the runtime, because the generated folders are never edited by hand ([0003](../decisions/0003-generated-code-in-git.md)). The transport ticket confirms the exact option names against the generated runtime.
 
 - [ ] **Correlation id** header on every request, logged so a failing test can be matched to backend logs.
 - [ ] **Logging** of method, path, status, and duration, with auth headers and configured fields redacted. Quiet by default, verbose with an env var.
@@ -179,7 +198,7 @@ Generated clients usually throw on non-2xx responses. This library does not (dec
 
 The customers service uses an Aurora Serverless v2 database that can pause when idle. The first request after a pause typically takes about 15 seconds, and 30 seconds or more after a long idle period. The API Gateway integration timeout is 29 seconds by default, and API Gateway returns a 504 when it is exceeded, so a long resume could surface as a 504. The backend's intended design is for the readiness Lambda to give up before the gateway does and return a 503 in the shared error shape, so the library treats both 503 and 504 as "retry". What API Gateway returns if the readiness Lambda times out before the gateway does is unverified, and the retry rule handles it the same way. The backend has not settled whether `prod` may pause at all (its ADR 0007), so the library always plans for a cold first call.
 
-- [ ] An optional per-service `warmup` hook (a call to a readiness operation: `apitest.customersService.v0.operations.getReadiness`, which needs a key and touches the database) that global setup runs before the `full` project, never before `smoke`. It retries on 503 and 504 within an overall time budget of roughly 60 to 90 seconds (a budget, not an attempt count, to cover a resume of 30 seconds or more), honoring a `Retry-After` header in seconds when present, with at least 1 second between calls (the spec allows `Retry-After: 0`). The backend proposes that header but has not put it in the spec yet, so do not depend on it. A cold database then reads as a slow start and not a failure. This is the only place the library retries on those statuses by default.
+- [ ] An optional per-service `warmup` hook (a call to a readiness operation: `apitest.customersService.v0.operations.getReadiness`, which needs a key and touches the database) that global setup runs before the `full` project, never before `smoke`. It retries on 503 and 504 within an overall time budget of roughly 60 to 90 seconds (a budget, not an attempt count, to cover a resume of 30 seconds or more), honoring a `Retry-After` header in seconds when present, with at least 1 second between calls (the spec allows `Retry-After: 0`). The backend has put the header in the spec, on the 503 of every customers route (BEP-31), but a response can still lack it (it is not in the generated types, and a 504 may come from the gateway), so the hook works without it. A cold database then reads as a slow start and not a failure. This is the only place the library retries on those statuses by default.
 - [ ] Per-service default timeouts, with a longer allowance for the first call to customers.
 - [ ] Retries stay off by default. Warm-up is the intended fix, not blanket retries. Nothing calls the readiness operation on a schedule, because that keeps the database awake, so scheduled `smoke` runs skip warm-up.
 
@@ -233,7 +252,7 @@ Integration tests that can point at any environment need a seatbelt.
 
 ### Build and publish (`0.x` releases)
 
-The package is published from this phase, as `0.x` versions, so publishing is exercised long before v1.0.0 and the backend project can adopt the package as soon as the services it tests are deployed. Phase 5 adds the spec-diff version rules, the changelog and the example consumer on top of this.
+The package is published from slice A, as `0.x` versions, so publishing is exercised long before v1.0.0 and the backend project can adopt the package as soon as the services it tests are deployed. Phase 5 adds the spec-diff version rules, the changelog and the example consumer on top of this.
 
 - [ ] Build to a `dist/` folder with type declarations, including the generated clients. Choose a build tool you can explain (plain `tsc` or a bundler such as tsup). `package.json` `exports` for the main entry. The `./testing` subpath and the `vitest` peer dependency arrive with the helpers in Phase 4.
 - [ ] Confirm the registry in decision record 0006 (public npm or GitHub Packages), checking name availability, install friction, provenance support and cost at that time, and set the record's status to Accepted. Remove `"private": true` only in the pull request that does the first publish.
