@@ -2,7 +2,7 @@
 
 Generates typed clients for backend services from their OpenAPI specs, so integration tests can call `apitest.service.version.group.operation(request)` and get autocomplete and compile-time checks. The workflow is: change the spec, regenerate, publish.
 
-The project is at the start of its roadmap. See [docs/ROADMAP.md](docs/ROADMAP.md) for the plan and the phases.
+The package is not published yet. The generation pipeline is built, and the plan is to publish a first version with the Orders service, then add the other services slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
 
 ## Decisions
 
