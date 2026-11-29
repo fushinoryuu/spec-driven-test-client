@@ -21,17 +21,18 @@ npm ci
 
 ## Scripts
 
-| Command                | What it does                                                                                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run copy-specs`   | Copies the OpenAPI specs from the sibling service checkouts into `specs/`. See [Copying specs](#copying-specs).                                      |
-| `npm run generate`     | Generates a typed client for every spec in `specs/` into `src/generated/`. See [Generating clients](#generating-clients).                            |
-| `npm run check-stage`  | Checks that a deployed stage is ready: every service is healthy and serves the spec versions in `specs/`. See [Checking a stage](#checking-a-stage). |
-| `npm run mock`         | Starts a mock of each Storefront service from the specs in `specs/`, for work when no service is deployed. See [Local mocks](#local-mocks).          |
-| `npm run lint`         | Runs ESLint. `src/generated/` is excluded.                                                                                                           |
-| `npm run format:check` | Checks code formatting with Prettier. `src/generated/` is excluded.                                                                                  |
-| `npm run format`       | Rewrites files with Prettier.                                                                                                                        |
-| `npm run typecheck`    | Runs the TypeScript compiler without emitting. Includes generated code.                                                                              |
-| `npm test`             | Runs the unit tests in `tests/unit/` with vitest.                                                                                                    |
+| Command                  | What it does                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run copy-specs`     | Copies the OpenAPI specs from the sibling service checkouts into `specs/`. See [Copying specs](#copying-specs).                                      |
+| `npm run generate`       | Generates a typed client for every spec in `specs/` into `src/generated/`. See [Generating clients](#generating-clients).                            |
+| `npm run generate:check` | Regenerates every spec into a temporary folder and fails when `src/generated/` does not match. See [Generating clients](#generating-clients).        |
+| `npm run check-stage`    | Checks that a deployed stage is ready: every service is healthy and serves the spec versions in `specs/`. See [Checking a stage](#checking-a-stage). |
+| `npm run mock`           | Starts a mock of each Storefront service from the specs in `specs/`, for work when no service is deployed. See [Local mocks](#local-mocks).          |
+| `npm run lint`           | Runs ESLint. `src/generated/` is excluded.                                                                                                           |
+| `npm run format:check`   | Checks code formatting with Prettier. `src/generated/` is excluded.                                                                                  |
+| `npm run format`         | Rewrites files with Prettier.                                                                                                                        |
+| `npm run typecheck`      | Runs the TypeScript compiler without emitting. Includes generated code.                                                                              |
+| `npm test`               | Runs the unit tests in `tests/unit/` with vitest.                                                                                                    |
 
 CI runs the same checks, in the same order, on every pull request and every push to `main`.
 
@@ -96,7 +97,8 @@ npm run generate -- --service orders-service-v1
 - Generated code is committed and never edited by hand ([decision record 0003](docs/decisions/0003-generated-code-in-git.md)). It is excluded from lint and format, and included in the typecheck. A spec change shows up as a generated diff.
 - Every folder carries its own copy of the hey-api runtime (`client/` and `core/`, about 1,700 non-blank lines), so the six Storefront folders are about 12,400 non-blank lines. They are identical, and a test asserts it ([decision record 0011](docs/decisions/0011-naming-across-services.md)).
 - The work folder `.generate-<random>/` is created in the repository root and removed at the end. It is gitignored and is left behind only if a run is killed.
-- Upgrading hey-api is a one-line change of the pinned version, a regenerate, and a pull request with the generated diff ([decision record 0008](docs/decisions/0008-custom-generator-templates.md)).
+- `npm run generate:check` regenerates into a temporary folder, with the same generator version and options, and compares it with `src/generated/`. It fails with the files that changed, are missing or are extra, and never writes to `src/generated/`. Line endings do not count. It also runs as a test, so a stale or hand-edited tree fails `npm test`.
+- Upgrading hey-api is a change of the pinned version, a regenerate, and a pull request with the generated diff. The steps are in [docs/generation-pipeline.md](docs/generation-pipeline.md), which also draws the pipeline ([decision record 0008](docs/decisions/0008-custom-generator-templates.md)).
 
 ## Checking a stage
 
