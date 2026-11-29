@@ -47,7 +47,7 @@ Bundled specs are named `<service>-service-v<N>.yaml`. The facade name is the ca
 
 ## Assumptions the library makes about the drafts
 
-Each of these was checked against the six drafts and the hand-off document in ALP-12 (2026-11-09). A result of "confirmed" is about the spec. How a deployed service behaves is checked when a stage exists.
+Each of these was checked against the six drafts and the hand-off document in ALP-12 (2026-11-09). A result of "confirmed" is about the spec. How a deployed service behaves is checked when a service API is kept up on a stage.
 
 | Assumption                                                                                            | Result                                                                                                                                                                                                                                                               | If it is wrong                                                                                   |
 | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
