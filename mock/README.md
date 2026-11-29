@@ -1,6 +1,6 @@
 # Local mocks
 
-`npm run mock` starts a mock of each Storefront service, built from the specs in `specs/`. Use the mocks when no stage is deployed: generator smoke tests, facade and configuration work, the example consumer and demos. They run on your machine and need no AWS account.
+`npm run mock` starts a mock of each Storefront service, built from the specs in `specs/`. Use the mocks when no service is deployed: generator smoke tests, facade and configuration work, the example consumer and demos. They run on your machine and need no AWS account.
 
 ```sh
 npm run mock
