@@ -58,12 +58,12 @@ The error never carries a header, an API key or a query string.
 ```ts
 import { callOperation } from 'spec-driven-test-client';
 import { createClient, createConfig } from './generated/orders-service-v1/client/index.ts';
-import { Orders } from './generated/orders-service-v1/sdk.gen.ts';
+import { Orders, Products } from './generated/orders-service-v1/sdk.gen.ts';
 
 const client = createClient(createConfig({ baseUrl: 'http://127.0.0.1:4011' }));
 
 const found = await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, options));
-const none = await callOperation(client, (options) => Orders.listProducts(undefined, options));
+const none = await callOperation(client, (options) => Products.listProducts(undefined, options));
 ```
 
 The callback builds the parameters, so the wrapper works for both generated signatures: `(options?)` for an operation with no parameters, and `(parameters, options?)` for the others. Each generated service version has its own `client`, with its own `baseUrl`, headers, `fetch` and interceptors.
