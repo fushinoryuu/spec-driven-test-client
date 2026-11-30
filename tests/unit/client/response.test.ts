@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ApiTestError, callOperation, type ApiResponse } from '../../../src/client/index.ts';
 import { requestSummaryOf } from '../../../src/client/response.ts';
 import { createClient, createConfig } from '../../../src/generated/orders-service-v1/client/index.ts';
-import { Orders } from '../../../src/generated/orders-service-v1/sdk.gen.ts';
+import { Orders, Products } from '../../../src/generated/orders-service-v1/sdk.gen.ts';
 import type { Order, Problem } from '../../../src/generated/orders-service-v1/types.gen.ts';
 import { createClient as createClientV0, createConfig as createConfigV0 } from '../../../src/generated/orders-service-v0/client/index.ts';
 import { Operations } from '../../../src/generated/orders-service-v0/sdk.gen.ts';
@@ -80,6 +80,15 @@ describe('callOperation: responses', () => {
 
         expect(response.ok).toBe(true);
         expect(response.data).toMatchObject({ stage: 'dev' });
+    });
+
+    it('calls an operation of another tag, as the documentation example does', async () => {
+        const client = clientWith(async () => json(200, { items: [], nextCursor: null }));
+
+        const response = await callOperation(client, (options) => Products.listProducts(undefined, options));
+
+        expect(response.ok).toBe(true);
+        expect(response.data).toEqual({ items: [], nextCursor: null });
     });
 
     it('returns a 404 with its Problem and does not throw', async () => {
@@ -192,6 +201,39 @@ describe('callOperation: no response', () => {
         const error = (await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, { ...options, signal: controller.signal })).catch((e: unknown) => e)) as ApiTestError;
 
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request was aborted');
+    });
+
+    it('uses a string rejection as the reason', async () => {
+        const client = clientWith(async () => {
+            throw 'connection lost';
+        });
+
+        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+
+        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error.message).toBe('No response to GET /v1/orders/o-1: connection lost');
+    });
+
+    it('says there was no reason when the fetch rejects with nothing', async () => {
+        const client = clientWith(async () => {
+            throw undefined;
+        });
+
+        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+
+        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error.message).toBe('No response to GET /v1/orders/o-1: the request failed with no reason');
+    });
+
+    it('does not print a rejection that is not an Error or a string', async () => {
+        const client = clientWith(async () => {
+            throw { code: 'E_SOMETHING', token: DUMMY_KEY };
+        });
+
+        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+
+        expect(error.message).toBe('No response to GET /v1/orders/o-1: the request failed with an unexpected object value');
+        expect(error.message).not.toContain(DUMMY_KEY);
     });
 
     it('rethrows a library error from an interceptor as it is', async () => {

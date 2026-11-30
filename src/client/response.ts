@@ -72,7 +72,7 @@ export async function callOperation<TClient, TResult extends GeneratedResult>(cl
     return normalized;
 }
 
-// A short reason for a failure that has no response. It reads the message and the code of the cause only, never a header or a key.
+// A short reason for a failure that has no response. It reads the messages of the error and its cause only, never a header or a key.
 function describeFailure(error: unknown): string {
     if (error instanceof Error) {
         if (error.name === 'TimeoutError') return 'the request timed out';
@@ -81,5 +81,9 @@ function describeFailure(error: unknown): string {
         const detail = cause instanceof Error ? cause.message : undefined;
         return detail === undefined || detail === error.message ? error.message : `${error.message} (${detail})`;
     }
-    return String(error);
+    if (typeof error === 'string') return error;
+    // The generated client replaces a rejection with no value (undefined, null, an empty string) by `{}`.
+    if (typeof error === 'object' && error !== null && Object.keys(error).length === 0) return 'the request failed with no reason';
+    // Any other value is not printed, because nothing says what it holds.
+    return `the request failed with an unexpected ${typeof error} value`;
 }
