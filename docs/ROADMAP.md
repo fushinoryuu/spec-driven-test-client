@@ -130,9 +130,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 
 ### Phase 3: Client facade and configuration
 
-- [ ] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A)
-    - Done (ALP-32, part 1): the normalization wrapper `callOperation`, the response type, the library error `ApiTestError`, and `docs/client-api.md` with the call shape
-    - Left: `expectStatus` and `expectProblem` (ALP-32, part 2), and the facade names in the examples (the facade ticket)
+- [x] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A). `docs/client-api.md` covers the call shape and the helpers, and the facade ticket adds its own section
 - [ ] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.0`)
 - [ ] Version segment in the facade (`apitest.ordersService.v1.orders.getOrder`, with `v0` for the operational routes) (slice A) and a per-version spec version check (slice C)
 - [ ] Environment config and selection, fed by the backend's stage manifest (slice A: a static config and a base URL override; slice E: the manifest)

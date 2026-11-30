@@ -191,7 +191,7 @@ Generated clients usually throw on non-2xx responses. This library does not (dec
 
 - [ ] A call returns `{ status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
     - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort. Left: the guard blocking a write (it throws the same error).
-- [ ] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line.
+- [x] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line.
 - [x] The library error type for thrown failures carries the request summary and correlation id. It has no status, because there was no response.
 - [x] Cope with responses produced by API Gateway itself (a missing or invalid key returning 403, throttling returning 429). The backend customizes these to the shared error shape, but `data` must still handle a plain gateway body, typed as text or `unknown` and not as the shared error schema.
 
@@ -266,8 +266,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 
 ## Tasks
 
-- [ ] Document the call shape (decision record 0010) in `docs/client-api.md`.
-    - Done (ALP-32, part 1): the call shape, the response type and the library error. Left: the helpers (ALP-32, part 2), then the facade and config sections as they are built.
+- [x] Document the call shape (decision record 0010) in `docs/client-api.md`. The facade and config sections are added as they are built.
 - [ ] Implement config loading and environment selection.
 - [ ] Implement auth providers (static API key first), caller types, and token caching for custom providers.
 - [ ] Implement the warm-up hook and the stage manifest loader.
