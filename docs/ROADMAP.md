@@ -86,7 +86,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 **Decisions for the first publish** (ALP-31):
 
 - **The name** is `spec-driven-test-client`, unscoped (free on npm on 2026-11-29). If npm refuses it at publish time, the fallback is `@fushinoryuu/spec-driven-test-client`. The registry is public npm, and the license, `GPL-3.0-only`, is public with the package (decision record 0006).
-- **`0.1.0` has the Orders service only.** The facade has an explicit registry, one line per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
+- **`0.1.0` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
 - **`dev` base URLs are not known in advance.** A run of the backend deploys and destroys the stage, so until the stage manifest exists (slice E), the per-service base URL comes from an environment variable and the `local` stage keeps the mocks' URLs.
 - **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks and against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
 
@@ -126,13 +126,15 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [x] `generate:check` that fails when committed output is stale (it runs as a CI step and as a test; the pre-push hook is Phase 5)
 - [x] Determinism test: two runs, identical output
 - [x] Several API versions of one service generated side by side (`<service>-service-v<N>.yaml`), proven with fixture specs (decision record 0013)
-- [ ] Custom generator plugins only if the Phase 2 decision rule justifies them (default is none, decision record 0008). Slice A settles it when the facade is built, and the box is ticked as "not needed" if the facade and the transport hooks cover everything
+- [x] ~~Custom generator plugins only if the Phase 2 decision rule justifies them (default is none, decision record 0008)~~ Not needed: the facade and the transport hooks cover everything (ALP-33, decision record 0008)
 
 ### Phase 3: Client facade and configuration
 
 - [x] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A). `docs/client-api.md` covers the call shape and the helpers, and the facade ticket adds its own section
-- [ ] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.0`)
+- [x] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.0`)
 - [ ] Version segment in the facade (`apitest.ordersService.v1.orders.getOrder`, with `v0` for the operational routes) (slice A) and a per-version spec version check (slice C)
+    - Done (ALP-33): the version segment, with its own request and response types for each version.
+    - Left: the per-version spec version check (slice C).
 - [ ] Environment config and selection, fed by the backend's stage manifest (slice A: a static config and a base URL override; slice E: the manifest)
 - [ ] Auth providers: static API key in `x-api-key` (the Storefront default), plus none, bearer, and custom function, with named caller types (`tests`, `admin`) (slice A: the static key and none, for the `tests` caller; slice D: the `admin` caller; after slice E: bearer and custom function)
 - [ ] Warm-up hook for services with cold dependencies (an idle Aurora database) (slice B)

@@ -26,7 +26,7 @@ This document is the detailed task list. The work is built in slices that follow
 - A single entry point that exposes every generated service, endpoint group, and operation with full type inference.
 - No hand-written code per endpoint. Adding an operation to a spec adds it to the facade automatically.
 - Environment, auth, and safety handled in one place, not in every test.
-- A call shape that suits tests: one request object in, `{ status, headers, data }` out, and no throw on HTTP error statuses (decision record 0010).
+- A call shape that suits tests: one request object in, `{ ok, status, headers, data }` out, and no throw on HTTP error statuses (decision record 0010).
 - The package can be built and published as `0.x` versions, so a project outside this repository can install it and the release path is proven early. The version is bumped by hand until Phase 5 automates it.
 
 ## Deliverables
@@ -84,12 +84,12 @@ The generator (hey-api, decision record [0002](../decisions/0002-generator.md)) 
 
 The facade is step 2 of the Phase 2 decision rule for shaping generated output, and the transport hooks below are step 3. Use them before reaching for a custom generator plugin.
 
-- [ ] Registry: one line per service mapping a name to the generated module of each of its versions (`ordersService: { v0: () => import('../generated/orders-service-v0/index.ts'), v1: () => import('../generated/orders-service-v1/index.ts') }`). Slice A uses this explicit registry, so `0.1.0` has Orders only, and the build includes only the registered services (decision record 0004). Auto-discovery from `src/generated/*`, where the folder name gives the service and the version, can replace it later.
-- [ ] Mapped types so the facade is fully typed with no codegen of its own: take the exported classes of the generated module (its `index.ts` exports `Orders` and `Products`, for example), lower-case the first letter of each name, and map every static method to the call shape above (the generated flat parameters and options become one request object in, a response object out). Confirm the mapping with `expectTypeOf` tests in the facade ticket.
-- [ ] Call normalization: a runtime wrapper around each generated method calls it with the version's `client` (and `throwOnError: false`, the default), and turns the generated result into `{ ok, status, headers, data }` without throwing on HTTP statuses. When the result has no `response`, there was no HTTP response (a network error or a timeout), and the wrapper throws the library error. The hand-written code lives in the wrapper, never per endpoint.
-    - Done (ALP-32): the wrapper itself, `callOperation(client, invoke)`, which does not know any service. Left: the facade applies it to every method of every registered service version.
-- [ ] Lazy construction: a client is created on first access and shared by every class of one service version in one environment.
-- [ ] Result: adding an operation or a tag to a spec, regenerating, and rebuilding makes it appear in autocomplete with no facade edits. Adding a whole service is one registry line.
+- [x] Registry: one entry per service, with a line per version that names the generated module and the runtime of its folder (`ordersService: { v0: version(ordersServiceV0, ordersServiceV0Runtime), v1: version(ordersServiceV1, ordersServiceV1Runtime) }` in `src/client/services.ts`, with the namespace imports above it). The imports are static, because `apitest.ordersService.v1.orders.getOrder(...)` is not asynchronous. Slice A uses this explicit registry, so `0.1.0` has Orders only, and the build includes only the registered services (decision record 0004). Auto-discovery from `src/generated/*`, where the folder name gives the service and the version, can replace it later.
+- [x] Mapped types so the facade is fully typed with no codegen of its own: take the exported classes of the generated module (its `index.ts` exports `Orders` and `Products`, for example), lower-case the first letter of each name, and map every static method to the call shape above (the generated flat parameters and options become one request object in, a response object out). The `expectTypeOf` tests are in `tests/unit/client/facade.test.ts`.
+- [x] Call normalization: a runtime wrapper around each generated method calls it with the version's `client` (and `throwOnError: false`, the default), and turns the generated result into `{ ok, status, headers, data }` without throwing on HTTP statuses. When the result has no `response`, there was no HTTP response (a network error or a timeout), and the wrapper throws the library error. The hand-written code lives in the wrapper, never per endpoint.
+    - The wrapper is `callOperation(client, invoke)` (ALP-32), which does not know any service. The facade applies it to every static method of every registered class at run time (ALP-33). A generated method declares `(parameters, options)`, or `(options)` when the operation has none, and the facade tells them apart by the number of declared parameters. Anything else stops with a clear error, so a generator change shows up at once.
+- [x] Lazy construction: a client is created on first access and shared by every class of one service version in one environment.
+- [x] Result: adding an operation or a tag to a spec, regenerating, and rebuilding makes it appear in autocomplete with no facade edits. Adding a whole service is its registry entry.
 
 ### Versioned services
 
@@ -102,13 +102,21 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
 ```
 
 - [ ] The registry derives the service and its versions from the spec file names (`<service>-service-v<N>.yaml`). Adding a version is dropping in a spec file and regenerating, with no per-version code. A spec file with no suffix is a service with no version segment, kept for fixtures and for services that are not versioned.
-- [ ] Mapped types add the version segment for a versioned service. Each version carries its own request and response types, so a field that exists only in `v2` is a type error on `v1`, and `.v3` on a service with two versions is a type error.
+    - Done (ALP-33): the registry is explicit. It is written by hand with the names of the spec files, and a new version is one line in it.
+    - Left: deriving it from `src/generated/*`, and the form with no suffix.
+- [x] Mapped types add the version segment for a versioned service. Each version carries its own request and response types, so a field that exists only in `v2` is a type error on `v1`, and `.v3` on a service with two versions is a type error.
 - [ ] One generated `client` per service, version and environment, configured with `setConfig`. All versions share the service's base URL by default, because the version is part of the path in the spec, and config can override a base URL for one version.
+    - Done (ALP-33): one client per service version, made on first use with `createConfig` (the same options `setConfig` takes, on a new client, so two `createClient` calls share nothing). All versions of a service share its base URL.
+    - Left: the environment, and the base URL override for one version (ALP-34).
 - [ ] Auth, the protected-environment guard, logging, timeouts and the warm-up hook apply to every version of a service the same way, with per-version overrides only where config sets them.
 - [ ] A clear error when a version is unknown at run time (for example a version named in a base URL override), listing the versions that exist.
+    - Done (ALP-33): an unknown version is a type error.
+    - Left: the run-time error, which matters once a version can come from config (ALP-34).
 - [ ] **Version check.** The readiness check and global setup compare each entry of `specVersions` (from `GET /v0/version`) with the `info.version` of the spec whose file suffix matches the key. They match by suffix, never by the major of `info.version`, because the 0.x business drafts use `/v1`. A prefix that the service serves but the library has no spec for, or the other way round, is reported.
-- [ ] No `latest` alias: `v0` is operational, so "the highest version" is ambiguous, and a test names the version it exercises.
+- [x] No `latest` alias: `v0` is operational, so "the highest version" is ambiguous, and a test names the version it exercises.
 - [ ] Unit tests with the fixture specs and the stub service: both business versions are callable and reach their own paths, `expectTypeOf` shows different request types per version, a spec with no suffix has no version segment, an unknown version fails clearly, and the version check reports a missing or extra prefix.
+    - Done (ALP-33): `v0` and `v1` of Orders reach their own paths and do not share a client, and an unknown version and an operation of another version are type errors. Two business versions of one service with different request types wait for the fixture specs and the stub service.
+    - Left: the no-suffix form, the run-time error and the version check.
 
 ### Environments
 
@@ -273,15 +281,17 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Implement the warm-up hook and the stage manifest loader.
 - [ ] Stretch: implement automatic bearer token acquisition and refresh (see the stretch section above).
 - [ ] Implement the transport wrapper with correlation id, logging, timeout, optional retry, and the guard.
-- [ ] Implement the facade with mapped types and call normalization, and a typed `createClient` for custom setups.
-    - Done (ALP-32): call normalization (`callOperation`). Left: the registry, the mapped types and `createClient` (the facade ticket).
+- [x] Implement the facade with mapped types and call normalization, and a typed `createClient` for custom setups. (`createClient` takes the base URLs, headers and a `fetch`. The environment selection and the default `apitest` export come with the config ticket.)
 - [ ] Add the version segment (every Storefront service is versioned) and the per-version spec version check. Decision record 0013 is written in Phase 2.
+    - Done (ALP-33): the version segment. Left: the per-version spec version check (slice C).
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
 - [ ] Export a ready-to-use default client for the common case.
 - [ ] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
-    - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`. Left: the rest of the list, with each ticket that builds it.
-- [ ] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `apitest.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
+    - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
+    - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
+    - Left: the rest of the list, with each ticket that builds it.
+- [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `apitest.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 
 ## Acceptance criteria
 

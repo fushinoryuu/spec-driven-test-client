@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-30
 - Updated: 2026-11-25 (ALP-17). Rewritten for hey-api, which has plugins and no Mustache templates. The decision rule is unchanged.
+- Updated: 2026-11-30 (ALP-33). The facade is built, and it settles that no plugin is needed.
 
 ## Context
 
@@ -36,5 +37,6 @@ When one is justified, it is a small piece of code in the repository with a comm
     - Step 1: names shared between specs are solved by one folder per spec ([0011](0011-naming-across-services.md)).
     - Steps 2 and 3: response headers such as `Retry-After` and `Location` have no generated type, so the facade reads them from the response ([Phase 3](../roadmap-phases/phase-3-client-facade.md)).
     - Step 4: the shared error schema was named `Error`, which collides with the JavaScript global in generated code. The backend named it `Problem` ([backend contract](../backend-contract.md)).
+- **The facade settled it: no plugin is needed** (ALP-33). The facade (step 2) gives the names, the groups, the version segment and the call shape, with no code per endpoint. The transport needs, a correlation id header, a timeout and the guard that blocks a write, are done with the hooks of the generated client (step 3). A probe against the generated Orders client showed that each one works with the call wrapper: a request interceptor sets a header, an `AbortSignal.timeout` signal ends the call with a `TimeoutError` and no response, and an interceptor that throws ends it with no response too, and the wrapper turns both into the library error. The transport tickets (ALP-34 and ALP-35) build them. If one of them needs more than the hooks give, what was tried at steps 1 to 4 is written here before any plugin.
 - **Generator upgrades follow one procedure.** Change the pinned version in `package.json`, regenerate, and review the generated diff in its own pull request. Dependabot ignores the minor updates of hey-api and keeps its patch updates out of the weekly group, so no upgrade arrives with others. If a custom plugin exists by then, merge any change in the generator it depends on first.
 - **CI treats a change to the hey-api version or to `openapi-ts.config.mjs` as a trigger** for the drift check and the full test run (Phase 5).
