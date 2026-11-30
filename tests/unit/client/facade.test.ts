@@ -369,6 +369,41 @@ describe('an operation that the facade has not seen before', () => {
         expect(seen.map((request) => request.url)).toEqual([`${BASE_URL}/v1/widgets/w-1/timeline`, `${BASE_URL}/v1/ping`]);
     });
 
+    it('gives each version of one service its own request and response types, and its own path', async () => {
+        type WidgetV2 = Widget & { history: string[] };
+        // The same operation in two versions: version 2 takes one more field and returns one more field.
+        class WidgetsV1 {
+            public static getWidget(parameters: { widgetId: string }, options: Options): Result<Widget> {
+                return options.client.get({ url: '/v1/widgets/{widgetId}', path: parameters, throwOnError: false }) as unknown as Result<Widget>;
+            }
+        }
+        class WidgetsV2 {
+            public static getWidget(parameters: { widgetId: string; includeHistory?: boolean }, options: Options): Result<WidgetV2> {
+                return options.client.get({ url: '/v2/widgets/{widgetId}', path: parameters, throwOnError: false }) as unknown as Result<WidgetV2>;
+            }
+        }
+        const { fetch, seen } = recordingFetch();
+        const facade = createFacade({ widgetService: { v1: version({ Widgets: WidgetsV1 }, ordersRuntime), v2: version({ Widgets: WidgetsV2 }, ordersRuntime) } }, { baseUrls: { widgetService: BASE_URL }, fetch });
+
+        expectTypeOf(facade.widgetService.v1.widgets.getWidget).parameter(0).toEqualTypeOf<{ widgetId: string }>();
+        expectTypeOf(facade.widgetService.v2.widgets.getWidget).parameter(0).toEqualTypeOf<{ widgetId: string; includeHistory?: boolean }>();
+        expectTypeOf(facade.widgetService.v1.widgets.getWidget).returns.toEqualTypeOf<Promise<ApiResponse<Widget>>>();
+        expectTypeOf(facade.widgetService.v2.widgets.getWidget).returns.toEqualTypeOf<Promise<ApiResponse<WidgetV2>>>();
+
+        // Never called: both lines are compile errors.
+        const theseAreTypeErrors = () => {
+            // @ts-expect-error includeHistory exists only in v2
+            void facade.widgetService.v1.widgets.getWidget({ widgetId: 'w-1', includeHistory: true });
+            // @ts-expect-error a service with two versions has no v3
+            void facade.widgetService.v3;
+        };
+        expect(theseAreTypeErrors).toBeTypeOf('function');
+
+        await facade.widgetService.v1.widgets.getWidget({ widgetId: 'w-1' });
+        await facade.widgetService.v2.widgets.getWidget({ widgetId: 'w-1', includeHistory: true });
+        expect(seen.map((request) => request.url)).toEqual([`${BASE_URL}/v1/widgets/w-1`, `${BASE_URL}/v2/widgets/w-1`]);
+    });
+
     it('stops with a clear error when the generator changes the signature of a method', () => {
         class Broken {
             public static odd(first: unknown, second: unknown, third: unknown): unknown {
