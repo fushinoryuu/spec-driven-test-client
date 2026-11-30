@@ -116,6 +116,14 @@ describe('expectStatus', () => {
         expect(error.message).toContain('correlation id: corr-body');
     });
 
+    it('reads the correlation id from the Problem when the header is empty', async () => {
+        const response = await settled(() => json(404, NOT_FOUND, { 'x-correlation-id': '' }));
+
+        const error = thrown(() => expectStatus(200, response)) as Error;
+
+        expect(error.message).toContain('correlation id: corr-body');
+    });
+
     it('says there is no correlation id for a plain gateway body, and prints that body', async () => {
         const response = await settled(() => json(403, { message: 'Forbidden' }));
 
@@ -239,6 +247,26 @@ describe('expectProblem', () => {
         const error = thrown(() => expectProblem(response, { status: 403 })) as Error;
 
         expect(error.message).toBe(['Expected a Problem body for GET /v1/orders/o-1, but the body is not one (it needs type, title, status and correlationId)', '  correlation id: none', '  response body: {', '    "message": "Forbidden"', '  }'].join('\n'));
+    });
+
+    it('fails when the body is text, and prints it', async () => {
+        const response = await settled(() => new Response('Service Unavailable', { status: 503, headers: { 'content-type': 'text/plain' } }));
+
+        const error = thrown(() => expectProblem(response, { status: 503 })) as Error;
+
+        expect(error).toBeInstanceOf(ExpectationError);
+        expect(error.message.split('\n')[0]).toBe('Expected a Problem body for GET /v1/orders/o-1, but the body is not one (it needs type, title, status and correlationId)');
+        expect(error.message).toContain('response body: Service Unavailable');
+    });
+
+    it('fails when the error response has no content', async () => {
+        const response = await settled(() => new Response(null, { status: 404 }));
+
+        const error = thrown(() => expectProblem(response, { status: 404 })) as Error;
+
+        expect(error).toBeInstanceOf(ExpectationError);
+        expect(error.message).toContain('correlation id: none');
+        expect(error.message).toContain('response body: {}');
     });
 
     it('fails when the status in the body is not the HTTP status', async () => {
