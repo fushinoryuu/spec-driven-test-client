@@ -2,7 +2,54 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the call shape and the helpers `expectStatus` and `expectProblem`. The facade (`apitest.ordersService.v1.orders.getOrder(...)`) and the environment config are not built yet, and each adds its own section here when it lands.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the call shape and the helpers `expectStatus` and `expectProblem`. The environment config, the API key and the default `apitest` export are not built yet, and each adds its own section here when it lands.
+
+## The client
+
+`createClient` gives the client of the services in the package. A call reads as `client.<service>.<version>.<group>.<operation>(request)`:
+
+```ts
+const client = createClient({ baseUrls: { ordersService: 'http://127.0.0.1:4011' }, headers: { 'x-api-key': key } });
+
+const created = await client.ordersService.v1.orders.createOrder({ 'Idempotency-Key': key, createOrder: { customerId, items } });
+const order = expectStatus(201, created);
+
+const missing = await client.ordersService.v1.orders.getOrder({ orderId: 'unknown' });
+expect(missing.status).toBe(404);
+
+await client.ordersService.v0.operations.getVersion(); // an operation with no parameters takes no argument
+```
+
+| Part        | Comes from                                                                                            | Example                   |
+| ----------- | ----------------------------------------------------------------------------------------------------- | ------------------------- |
+| `service`   | the spec file name without the version suffix (`orders-service-v1.yaml`)                              | `ordersService`           |
+| `version`   | the suffix of the spec file name. `v0` is the operational spec of each service, `v1` the business API | `v1`                      |
+| `group`     | the OpenAPI tag, the exported class of the generated module, with the first letter in lower case      | `orders`, `products`      |
+| `operation` | the `operationId`, the static method of that class                                                    | `createOrder`, `getOrder` |
+
+The `0.1.0` package has the Orders service only:
+
+| Version | Group        | Operations                                             |
+| ------- | ------------ | ------------------------------------------------------ |
+| `v0`    | `operations` | `getHealth`, `getVersion`                              |
+| `v1`    | `orders`     | `listOrders`, `createOrder`, `getOrder`, `cancelOrder` |
+| `v1`    | `products`   | `listProducts`                                         |
+
+**Options of `createClient`:**
+
+| Option     | Meaning                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrls` | The base URL of each service, without the version (`http://127.0.0.1:4011`), because every route in a spec already starts with `/v0` or `/v1`. A service with no URL fails when it is first used, with an error that names it |
+| `headers`  | Sent with every request to every service                                                                                                                                                                                      |
+| `fetch`    | A custom `fetch`, for a proxy or for tests                                                                                                                                                                                    |
+
+**The request.** A call takes one object with the fields of the generated request: the path, query and header parameters and the body, by name. It is optional when every field is optional (`listProducts()`), and there is no argument for an operation with no parameters (`getVersion()`). A call returns the response of [the call shape](#the-call-shape) below, typed with the success model of the operation.
+
+**What is a type error.** The types come from the generated modules, so the editor completes every name, and these do not compile: a missing required field (`getOrder({})`), a field that the request does not have, an unknown version (`client.ordersService.v2`), an operation of another group or version (`client.ordersService.v0.operations.getOrder`), and a service that is not in the package (`client.customersService`). There is no `latest` version, because `v0` is operational and a test names the version it exercises.
+
+**No code per operation.** The facade reads the exported classes and their static methods of each registered module, in the types and at run time. An operation, or a tag, added to a spec appears after `npm run generate`, with no change in the facade. A new service is its entry in `src/client/services.ts`, and a new version of a service is one line in that entry.
+
+**Construction.** A service version is built the first time it is used, with its own generated client, and every group and call of it shares that client. Two clients from two `createClient` calls share nothing, so two tests can point at two servers.
 
 ## The call shape
 
@@ -17,7 +64,7 @@ This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. Later, the protected-environment guard blocking a write throws one as well.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (a service with no base URL). Later, the protected-environment guard blocking a write throws one as well.
 
 ## Types
 

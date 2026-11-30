@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-30
 - Updated: 2026-11-29 (ALP-31). The mapping is written for the hey-api classes, and the registry is explicit, with Orders only in `0.1.0`.
+- Updated: 2026-11-30 (ALP-33). The registry has one entry per service and a line per version, and the facade is built.
 
 ## Context
 
@@ -31,8 +32,8 @@ Transport concerns (auth, correlation id, timeouts, the protected-environment gu
 ## Consequences
 
 - The mapped types depend on how the generator exports its classes. A probe in [0011](0011-naming-across-services.md) showed the mapping works with hey-api's output, and the facade's type tests keep it checked.
-- **The registry is explicit** (decided in ALP-31): one line per service, each mapping to the generated module of every version. The first published version, `0.1.0`, registers the Orders service only, and the build includes only the registered services. The other generated folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds their service. Discovering the services from `src/generated/*` is possible later, and is what makes "adding a service" no registry line at all.
+- **The registry is explicit** (decided in ALP-31): one entry per service, with a line per version that names the generated module of that version and the runtime of its folder. The first published version, `0.1.0`, registers the Orders service only, and the build includes only the registered services. The other generated folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds their service. Discovering the services from `src/generated/*` is possible later, and is what would make "adding a service" need no registry entry at all.
 - Mapped types can become brittle. They stay small and are covered by `expectTypeOf` tests. If inference breaks down, the fallback is a one-line-per-group registry (still no per-endpoint code).
 - A versioned service has one more segment between the service and the group (`apitest.ordersService.v1.orders.getOrder`, `apitest.ordersService.v0.operations.getVersion`). Every Storefront service is versioned. A spec file with no suffix has no version segment, which stays supported for services that are not versioned. The rules are decision record 0013, written in Phase 2.
-- Adding a service is one registry line. Adding an operation needs only a spec change and a regenerate.
+- Adding a service is its registry entry (a line per version, and the two imports each version needs). Adding an operation needs only a spec change and a regenerate.
 - The facade is step 2, and the transport hooks step 3, of the decision rule for shaping generated output in [0008](0008-custom-generator-templates.md), so they are tried before any template override.
