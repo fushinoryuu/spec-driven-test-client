@@ -103,7 +103,7 @@ There is no formatter step: generated code is excluded from lint and format ([00
 - [x] Generate all the Storefront specs (a `v0` and a `v1` for customers, orders and shipping) and confirm that adding a service or a version requires only dropping its spec into `specs/` and rerunning `generate`. Name spec files `<service>-service-v<N>.yaml` (for example `orders-service-v1.yaml`). The file name gives the facade name (`ordersService`) and the version segment (`v1`).
 - [x] Check that the specs do not collide on model or class names. All of them share an error schema (`Problem`), every service has an `operations` tag, and the three `v0` specs have the same operationIds. Each spec is generated into its own folder, which avoids every clash and which the facade can import from. Recorded in [0011](../decisions/0011-naming-across-services.md).
 - [x] Write the API version rules in [0013](../decisions/0013-api-versions.md): a spec file `<service>-service-v<N>.yaml` is version `v<N>` of the service, generated into its own folder. `v0` is the reserved operational spec, and nothing is special-cased for it. The version comes from the file suffix, never from `info.version`. A file with no suffix is a service without versions (fixtures only). An API version is not the spec's `info.version` and not the package version.
-- [x] Prove the rules with fixture specs under `tests/fixtures/specs/` (a small `widgets` service with `v0`, `v1` and `v2`) before the Storefront has a `v2`. Phase 3 adds the version segment to the facade.
+- [x] Prove the rules with fixture specs under `tests/fixtures/specs/` (a small `widgets` service with `v0`, `v1` and `v2`) before the Storefront has a `v2`. The facade adds the version segment (ALP-33).
 
 ### 6. Pipeline tests
 

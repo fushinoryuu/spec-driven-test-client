@@ -9,7 +9,7 @@ import { expect } from 'vitest';
 import { apitest, expectStatus } from 'spec-driven-test-client';
 
 // library . service . version . endpoint group (spec tag) . operation (operationId)
-// Every call takes one request object and returns { status, headers, data }.
+// Every call takes one request object and returns { ok, status, headers, data }.
 // HTTP error statuses do not throw, so a negative test asserts on the status.
 const version = await apitest.ordersService.v0.operations.getVersion();
 expect(version.status).toBe(200);
@@ -130,7 +130,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 
 ### Phase 3: Client facade and configuration
 
-- [x] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A). `docs/client-api.md` covers the call shape and the helpers, and the facade ticket adds its own section
+- [x] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A). `docs/client-api.md` covers the call shape, the helpers and the client
 - [x] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.0`)
 - [ ] Version segment in the facade (`apitest.ordersService.v1.orders.getOrder`, with `v0` for the operational routes) (slice A) and a per-version spec version check (slice C)
     - Done (ALP-33): the version segment, with its own request and response types for each version.
