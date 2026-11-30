@@ -14,14 +14,14 @@ Test authors call operations thousands of times, and they test failures as often
 
 1. **Generator default.** Whatever the generator emits, which varies by tool and usually throws on errors.
 2. **One request object in, body out, throwing on errors.** Fixes the parameter problem only.
-3. **One request object in, `{ status, headers, data }` out, no throw on HTTP error statuses.** Fixes both, at the cost of a normalization wrapper.
+3. **One request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses.** Fixes both, at the cost of a normalization wrapper.
 
 ## Decision
 
 Option 3.
 
 - **Inputs:** one request object per call. Path, query and header parameters and the body are named fields of that object, and the field names come from the generated request type. There are no positional parameters. An operation with no parameters takes no argument.
-- **Return value:** `{ status, headers, data }`, typed as a union discriminated by `ok` (true for 2xx). On success, `data` is the operation's success model. Otherwise `data` is the parsed error body (the shared error schema), or text or `unknown` when the body is not that shape, as with API Gateway's own responses. Reading a success field needs narrowing: check `ok`, or use `expectStatus`, which returns the typed body. `expect(response.status).toBe(200)` works on any response.
+- **Return value:** `{ ok, status, headers, data }`, typed as a union discriminated by `ok` (true for 2xx). On success, `data` is the operation's success model. Otherwise `data` is the parsed error body (the shared error schema), or text or `unknown` when the body is not that shape, as with API Gateway's own responses. Reading a success field needs narrowing: check `ok`, or use `expectStatus`, which returns the typed body for a 2xx status (for any other status the body is `unknown`, and `expectProblem` reads it as a `Problem`). `expect(response.status).toBe(200)` works on any response.
 - **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write. That error carries the request summary and correlation id, and has no status.
 
 ```ts

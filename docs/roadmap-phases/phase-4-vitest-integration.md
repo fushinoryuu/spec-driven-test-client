@@ -75,7 +75,7 @@ Use vitest's `test.extend` to export a `test` function that tests import instead
 
 ### 4. Assertion helpers
 
-- [ ] `expectStatus(status, response)` and `expectProblem(response, matcher)` from Phase 3 (both also accept a pending call), with readable failure messages that include the request summary and correlation id.
+- [x] `expectStatus(status, response)` and `expectProblem(response, matcher)` from Phase 3 (both also accept a pending call), with readable failure messages that include the request summary and correlation id.
 - [ ] `expectEventually(fn, { timeout, interval })` for asynchronous backends, polling a condition instead of using fixed sleeps. Fixed sleeps are a flakiness source the library should not encourage.
 - [ ] Optional: a schema assertion that validates a response body against the spec's schema, so responses are checked for shape and not only for the fields a test happened to read. Mark this as a stretch goal.
 
