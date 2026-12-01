@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { environments, STAGES, type Stage } from '../config/environments.ts';
+import { apiKeyVariable } from '../src/client/config.ts';
 
 /** `<service>-service-v<N>.yaml`, for example `orders-service-v1.yaml` (decision record 0001). */
 export const SPEC_FILE_NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*-service)-(v\d+)\.yaml$/;
@@ -122,7 +123,7 @@ function isNotFound(error: unknown): boolean {
 
 /** The name of the environment variable that holds the `tests` key of a stage (the Phase 3 naming). */
 export function keyVariableName(stage: Stage): string {
-    return `APITEST_${stage.toUpperCase()}_TESTS_API_KEY`;
+    return apiKeyVariable(stage, 'tests');
 }
 
 function prefixNumber(prefix: string): number {
