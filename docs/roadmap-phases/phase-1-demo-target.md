@@ -66,7 +66,7 @@ await apitest.ordersService.v0.operations.getVersion();
 await apitest.customersService.v0.operations.getReadiness();
 ```
 
-The `operations` group holds the health and version routes and, on customers, the readiness operation. The operationIds `getHealth`, `getVersion` and `getReadiness` are confirmed by the backend and checked against the real drafts in the spec review below. Every call returns `{ status, headers, data }` (Phase 3). `listProducts` is a `/v1` route.
+The `operations` group holds the health and version routes and, on customers, the readiness operation. The operationIds `getHealth`, `getVersion` and `getReadiness` are confirmed by the backend and checked against the real drafts in the spec review below. Every call returns `{ ok, status, headers, data }` (Phase 3). `listProducts` is a `/v1` route.
 
 ## What makes these specs a good test for the generator
 
