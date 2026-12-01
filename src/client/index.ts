@@ -5,6 +5,7 @@ export { apitest } from './default.ts';
 export { ApiTestError, type ApiTestErrorDetails, type RequestSummary } from './errors.ts';
 export { ExpectationError, expectProblem, expectStatus, type ExpectedBody, type ProblemMatcher } from './expect.ts';
 export { createClient, type ApiClient, type CreateClientOptions } from './facade.ts';
+export { ALLOW_PROTECTED_WRITES_VARIABLE } from './safety.ts';
 export { CORRELATION_ID_HEADER, DEFAULT_TIMEOUT_MS, type CallSettings } from './transport.ts';
 export { isProblem, type FieldError, type Problem } from './problem.ts';
 export { callOperation, type ApiResponse, type CallOptions, type GeneratedResult, type SuccessData } from './response.ts';
