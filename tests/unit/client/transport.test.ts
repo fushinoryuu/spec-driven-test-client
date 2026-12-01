@@ -211,6 +211,45 @@ describe('the timeout', () => {
     });
 });
 
+describe('the timeout while the body is read', () => {
+    // Sends the headers and the start of a body, then stalls. The body stream fails with the reason of the abort signal, as it does in `fetch`.
+    function stalledBody(status: number): Fetch {
+        return (input) => {
+            const request = input as Request;
+            const body = new ReadableStream({
+                start(controller) {
+                    controller.enqueue(new TextEncoder().encode('{"a":'));
+                    request.signal.addEventListener('abort', () => controller.error(request.signal.reason), { once: true });
+                }
+            });
+            return Promise.resolve(new Response(body, { status, headers: { 'content-type': 'application/json' } }));
+        };
+    }
+
+    it('fails a 2xx response with the library error and the correlation id', async () => {
+        const client = createClient({ ...BASE, fetch: stalledBody(200), timeoutMs: 20 });
+
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+
+        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error.message).toBe('The 200 response to GET /v1/orders/o-1 could not be read: the request timed out');
+        expect(error.correlationId).toBeDefined();
+        expect((error.cause as Error).name).toBe('TimeoutError');
+    });
+
+    it('fails a response with an error status with the library error, and does not return the timeout as its data', async () => {
+        const client = createClient({ ...BASE, fetch: stalledBody(500), timeoutMs: 20 });
+
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+
+        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error.message).toBe('The 500 response to GET /v1/orders/o-1 could not be read: the request timed out');
+        expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
+        expect(error.correlationId).toBeDefined();
+        expect((error.cause as Error).name).toBe('TimeoutError');
+    });
+});
+
 describe('the types of the call settings', () => {
     it('are the last, optional argument, and a timeout option exists on the client', () => {
         // Never called: these lines are checked by the typechecker.
