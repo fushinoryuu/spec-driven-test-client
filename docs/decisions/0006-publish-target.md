@@ -1,44 +1,41 @@
 # 0006: Publish target
 
-- Status: Provisional, leaning to public npm. Confirmed in the ticket that publishes `0.1.0` (slice A), before the first publish.
+- Status: Accepted. Public npm, confirmed on 2026-12-01 (ALP-38), before the first publish.
 - Date: 2026-10-30
-- Updated: 2026-11-29 (ALP-31). The name, the fallback and the license are decided, and the first publish is slice A. 2026-11-09: publishing moved from Phase 5 to Phase 3.
+- Updated: 2026-12-01 (ALP-38). The choice is confirmed with the facts of that day, and the way the release workflow logs in is decided. 2026-11-29 (ALP-31): the name, the fallback and the license were decided, and the first publish became slice A. 2026-11-09: publishing moved from Phase 5 to Phase 3.
 
 ## Context
 
-The library is meant to be installed by test projects, so it needs a registry. Nothing in Phases 0 to 2 depends on the choice: until the first publish, `package.json` stays `"private": true` and consumers use the repo directly. The choice affects the package name, who can install it, and how the release workflow authenticates, so it is written down now and confirmed when the release pipeline is built.
+The library is meant to be installed by test projects, so it needs a registry. The choice affects the package name, who can install it, and how the release workflow authenticates.
 
 The first publish moved from Phase 5 to Phase 3. Publishing is then exercised early, with `0.x` versions bumped by hand, and the backend project can start using the package before the library reaches v1.0.0. Phase 5 still owns the version rules driven by the spec diff, the changelog and v1.0.0.
 
 ## Options considered
 
 1. **Public npm.** Anyone can install it with no setup, and it supports provenance statements for builds from CI. The package name must be free on npm, and everything published is public and cannot be fully taken back.
-2. **GitHub Packages (npm registry).** Lower stakes for a demo, and it publishes with the repository's own token. Packages live under the owner's scope, so the package name would need a scope (such as the GitHub account name), and consumers need registry configuration and a token to install. Check the current rules for these points in Phase 3.
+2. **GitHub Packages (npm registry).** Lower stakes for a demo, and it publishes with the repository's own token. Packages live under the owner's scope, so the package name would need a scope (such as the GitHub account name), and consumers need registry configuration and a token to install.
 
 ## Decision
 
-**Leaning to public npm**, because it is the easier and free choice. It stays provisional until Phase 3, where the release workflow is built and the choice is confirmed here before the first publish with the facts checked at that time (name availability, install friction, provenance support, cost).
+**Public npm.**
 
-Why it leans that way:
-
-- The unscoped name `spec-driven-test-client` was free on npm when this was written (2026-10-30), so the package keeps the plain name that `npm install spec-driven-test-client` implies.
-- Consumers need no configuration. `npm install` reads the default registry, so a test project's `package.json` and `.npmrc` stay as they are.
-- npm can use more than one registry at the same time, because a scope can be mapped to its own registry in `.npmrc` (for example `@owner:registry=https://npm.pkg.github.com`). GitHub Packages relies on that: the package must be scoped, and installing it needs that mapping plus an authentication token, even for a public package. That is one more setup step for every consumer and every CI job.
-
-Decided on 2026-11-29 (ALP-31), with the facts that were checked that day:
-
-- **The name is `spec-driven-test-client`**, unscoped, so people can find it by search. A request for it and for `@fushinoryuu/spec-driven-test-client` both returned 404 from the npm registry, so both were free. If npm refuses the unscoped name at publish time (it can refuse a name too close to an existing one), the fallback is `@fushinoryuu/spec-driven-test-client`, and the README and the docs change with it.
+- **The name is `spec-driven-test-client`**, unscoped, so people can find it by search. If npm refuses the unscoped name at publish time (it can refuse a name too close to an existing one), the fallback is `@fushinoryuu/spec-driven-test-client`, and `docs/publishing.md` lists what changes with it.
 - **The license is `GPL-3.0-only`**, and the maintainer accepts that it is public with the package.
-- **The first publish is `0.1.0`, with the Orders service only** (slice A in the [roadmap](../ROADMAP.md#slices), decision record 0004). The record stays provisional until that ticket, which checks the provenance support and the cost at that time and sets the status to Accepted.
+- **The first publish is `0.1.0`, with the Orders service only** (slice A in the [roadmap](../ROADMAP.md#slices), decision record 0004).
+- **The release workflow logs in with a granular npm token, kept in the repository secret `NPM_TOKEN`, for `0.1.0`.** After the first publish, the maintainer sets up trusted publishing on npmjs.com, deletes the token and removes one line from the workflow ([docs/publishing.md](../publishing.md#switching-to-trusted-publishing)). Provenance is generated either way.
 
-Until then:
+## Facts checked on 2026-12-01
 
-- `package.json` keeps `"private": true`, so nothing can be published by accident.
-- The library has no runtime need for a registry. The example consumer (Phase 5) installs from a packed tarball in CI either way.
-- Before the first publish, inspect the tarball with a dry run.
+- **Name availability.** `npm view` for `spec-driven-test-client` and for `@fushinoryuu/spec-driven-test-client` both returned 404 from the registry, so both were free. npm can still refuse a name at publish time, and that cannot be tested before it.
+- **Install friction.** None for a project on the default registry: `npm install spec-driven-test-client` needs no `.npmrc` and no token. GitHub Packages needs a scope-to-registry mapping in `.npmrc` and a token for every consumer and every CI job, even for a public package.
+- **Provenance.** [npm generates a provenance statement](https://docs.npmjs.com/generating-provenance-statements) for a package published from a supported CI provider on a cloud-hosted runner (GitHub Actions is one), with npm 9.5 or later, the `id-token: write` permission, and a `repository` field in `package.json` that matches the repository the package is published from (case-sensitive). The repository is public, the workflow runs on `ubuntu-latest`, Node 26 comes with npm 11, and `package.json` has the `repository` field. The statement goes into a public log that is permanent.
+- **Cost.** Publishing a public package on the public registry is free ([npm Open-Source Terms](https://docs.npmjs.com/policies/open-source-terms/)). A scoped package is private by default and is refused on a free account, so `publishConfig.access` is `public`, which also covers the fallback name.
+- **Logging in from CI.** npm revoked classic tokens in December 2025. A granular token that can write lasts at most 90 days, and it needs the "bypass 2FA" option to publish from CI, so the token is rotated at least every 90 days. [Trusted publishing](https://docs.npmjs.com/trusted-publishers/) needs no token. It needs npm 11.5.1 or later, a GitHub-hosted runner, a workflow file name that matches the setting on npmjs.com, and a `repository` field that matches. A new trusted publisher must complete its first publish within 2 days, and one created after 2026-09-03 must also be allowed to run `npm publish` (it defaults to staged publishing). npm's page does not say whether a trusted publisher can be set up before the package exists. That is why `0.1.0` uses the token.
+- **Taking a version back.** A version number that was published can never be used again. Within 72 hours of the publish, a version that no other package depends on can be unpublished. After that, only a package with no dependents, fewer than 300 downloads in the last week and one owner can be unpublished ([npm Unpublish Policy](https://docs.npmjs.com/policies/unpublish/)). Anything else is deprecated with `npm deprecate`.
 
 ## Consequences
 
-- If GitHub Packages is chosen, the package name changes to a scoped name, which touches `package.json`, the README and the docs.
-- If public npm is chosen, the name must be checked for availability first, and the license (`GPL-3.0-only`) is public with the package.
-- The ticket that publishes `0.1.0` updates this record's status to Accepted, confirms or reverses the leaning, and adds the facts checked at that time.
+- Everything in the tarball is public. Before the first publish, the maintainer checks the tarball by hand (a dry run), and the release workflow runs the tarball check (`npm run check:package`).
+- The token expires. A release after it expires fails at the publish step, with nothing published, and the fix is a new token in the secret ([docs/publishing.md](../publishing.md#if-the-publish-fails)).
+- If npm refuses the unscoped name, the package name changes to `@fushinoryuu/spec-driven-test-client`, which touches `package.json`, the README and the docs and code comments that name the package. The empty-project check reads the name from `package.json`.
+- If the registry ever changes, this record is superseded by a new one, because a published name stays on npm.
