@@ -12,10 +12,12 @@ vi.setConfig({ testTimeout: 60_000 });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const run = promisify(execFile);
 
-// The variables of the shell, minus the ones that vitest sets in its own workers, plus what a test adds.
+// The variables of the shell, minus the ones that vitest sets in its own workers, and the ones that change how the child prints or measures:
+// CI sets FORCE_COLOR, which puts escape codes inside "Tests  7 passed", and `--coverage` sets NODE_V8_COVERAGE, which would make the child
+// write into the coverage of this run. A test adds its own variables on top.
 function environment(extra: Record<string, string>): Record<string, string> {
-    const kept = Object.entries(process.env).filter(([name, value]) => value !== undefined && !name.startsWith('VITEST') && !name.startsWith('TESTCLIENT_') && name !== 'TEST_ENV');
-    return { ...Object.fromEntries(kept as [string, string][]), ...extra };
+    const kept = Object.entries(process.env).filter(([name, value]) => value !== undefined && !name.startsWith('VITEST') && !name.startsWith('TESTCLIENT_') && !['TEST_ENV', 'FORCE_COLOR', 'NODE_V8_COVERAGE'].includes(name));
+    return { ...Object.fromEntries(kept as [string, string][]), NO_COLOR: '1', ...extra };
 }
 
 async function runExamples(extra: Record<string, string>): Promise<{ ok: boolean; output: string }> {
