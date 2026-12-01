@@ -34,7 +34,13 @@ describe('checkPackedFiles', () => {
         ['coverage/lcov.info'],
         ['dist/src/index.js.map'],
         ['dist/src/index.ts'],
-        ['dist/.env']
+        ['dist/.env'],
+        ['dist/tests/unit/client/facade.test.js'],
+        ['dist/scripts/copy-specs.js'],
+        ['dist/scripts/copy-specs.d.ts'],
+        ['dist/spikes/generator/probe.js'],
+        ['dist/mock/server.js'],
+        ['dist/vitest.config.js']
     ])('refuses %s', (file) => {
         expect(checkPackedFiles([...GOOD, file], ORDERS)).toEqual([expect.stringContaining(file)]);
     });

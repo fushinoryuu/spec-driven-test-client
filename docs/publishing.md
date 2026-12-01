@@ -28,7 +28,7 @@ How the package is built and checked before it is published. Nothing here publis
 `npm run check:package` ([scripts/check-package.ts](../scripts/check-package.ts)) runs in CI after the tests. It does what a person who installs the package does:
 
 1. Runs `npm run build`.
-2. Lists the files that `npm pack` would put in the tarball and refuses any file that is not built `.js` or `.d.ts` in `dist/`, `package.json`, `LICENSE` or `README.md`. So source, tests, scripts, specs, `spikes/`, `demo/`, `docs/`, `.env` files, `TODO.md`, coverage output, maps and scratch folders are all refused. A generated client of a service that the registry does not list is refused too.
+2. Lists the files that `npm pack` would put in the tarball and refuses any file that is not built `.js` or `.d.ts` in `dist/src/` or `dist/config/`, `package.json`, `LICENSE` or `README.md`. So source, tests, scripts, specs, `spikes/`, `demo/`, `docs/`, `.env` files, `TODO.md`, coverage output, maps and scratch folders are all refused. A generated client of a service that the registry does not list is refused too.
 3. Packs the tarball into a temporary folder and installs it into an empty project outside the repository.
 4. Typechecks a file in that project that calls `testclient.ordersService.v0.operations.getVersion()`. The project has no `@types/node` and the declaration files are checked (`skipLibCheck` is off).
 5. Runs the same file with Node: it builds a client with a fake `fetch` and calls `getVersion` through it, so a missing export, a wrong path in `exports` or a broken import in `dist/` fails there.

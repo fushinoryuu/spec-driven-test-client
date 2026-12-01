@@ -30,6 +30,13 @@ export class CheckPackageError extends Error {
 /** The files that may be in the tarball outside `dist/`. npm adds `package.json`, the license and the README on its own. */
 const ROOT_FILES = ['package.json', 'LICENSE', 'README.md'];
 
+/** The folders of `dist/` that hold the package: the library (`src/`) and the base URLs it reads (`config/`). `dist/tests/` or `dist/scripts/` would be a build of something that must not ship. */
+const BUILT_FOLDERS = ['dist/src/', 'dist/config/'];
+
+function isBuiltFile(file: string): boolean {
+    return BUILT_FOLDERS.some((folder) => file.startsWith(folder)) && /\.(js|d\.ts)$/.test(file) && !file.includes('..');
+}
+
 /** The folders of generated clients that the registry lists, read from the imports of `src/client/services.ts`. */
 export async function registeredFolders(root: string): Promise<string[]> {
     const source = await readFile(path.join(root, 'src', 'client', 'services.ts'), 'utf8');
@@ -40,7 +47,7 @@ export async function registeredFolders(root: string): Promise<string[]> {
 
 /**
  * The problems with the list of files of a tarball, one sentence each, or an empty list when it holds only what it should:
- * `package.json`, the license, the README, and built `.js` and `.d.ts` files in `dist/`. A generated client that is not in
+ * `package.json`, the license, the README, and built `.js` and `.d.ts` files in `dist/src/` and `dist/config/`. A generated client that is not in
  * `registered` is a problem, and so is any other file (source, tests, scripts, specs, `.env` files, `TODO.md`, maps, scratch folders).
  */
 export function checkPackedFiles(files: string[], registered: string[]): string[] {
@@ -50,7 +57,7 @@ export function checkPackedFiles(files: string[], registered: string[]): string[
         const folder = generated.exec(file)?.[1];
         if (folder !== undefined && !registered.includes(folder)) {
             problems.push(`${file} is the client of ${folder}, which the registry does not list.`);
-        } else if (!ROOT_FILES.includes(file) && !(file.startsWith('dist/') && /\.(js|d\.ts)$/.test(file) && !file.includes('..'))) {
+        } else if (!ROOT_FILES.includes(file) && !isBuiltFile(file)) {
             problems.push(`${file} must not be in the package.`);
         }
     }
