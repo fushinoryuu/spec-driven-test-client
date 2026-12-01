@@ -94,6 +94,22 @@ describe('the base URL of a service', () => {
         expect(requests[0].url).toBe('http://orders.test/v0/health');
     });
 
+    it('falls through to the next source when a baseUrls entry or a variable is empty', async () => {
+        const { requests, fetch } = recorder();
+        const local = { TEST_ENV: 'local', APITEST_LOCAL_TESTS_API_KEY: KEY };
+
+        // An empty variable (an unset shell variable in CI, for example) falls to config/environments.ts.
+        await createClient({ fetch, variables: { ...local, APITEST_LOCAL_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth();
+        // An empty baseUrls entry falls to the variable.
+        await createClient({ fetch, baseUrls: { ordersService: '' }, variables: { ...local, APITEST_LOCAL_ORDERS_SERVICE_BASE_URL: 'http://variable.test' } }).ordersService.v0.operations.getHealth();
+        // Both empty, on a stage with no static URL: nothing is left, and no request is sent.
+        const none = await thrownBy(() => createClient({ fetch, baseUrls: { ordersService: '' }, variables: { APITEST_DEV_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth());
+
+        expect(requests.map((request) => new URL(request.url).host)).toEqual(['127.0.0.1:4011', 'variable.test']);
+        expect(none).toBeInstanceOf(ApiTestError);
+        expect((none as ApiTestError).message).toContain('No base URL for ordersService in the dev environment');
+    });
+
     it('is read when the service is first used, and never kept between clients', async () => {
         const { requests, fetch } = recorder();
         const variables: Record<string, string | undefined> = {};
