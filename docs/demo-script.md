@@ -4,6 +4,8 @@ The backend plans a non-breaking 1.1.0 of its `v1` specs, a breaking `v2` of ord
 
 The specs of each state are in [demo/specs/](../demo/specs/README.md), which also says how to generate a state. Every state generated and typechecked with no warning. `src/generated/` and `specs/` were not touched.
 
+Note, 2026-12-01: this page was written before the facade existed. The facade has been built since ALP-33, and a call now reads `testclient.ordersService.v1.orders.getOrderTimeline({ orderId })`. The results below are about the generated code and still hold. The sentences that said the facade was still to come are updated, and the rest is as it was written.
+
 ## Results
 
 | Change                                              | Expected effect                                     | Result                                                                                      |
@@ -18,7 +20,7 @@ The specs of each state are in [demo/specs/](../demo/specs/README.md), which als
 
 The tests that use the clients do not exist yet (Phase 4), so "which example tests break" is not checked here. What was checked is the generated code and the compiler.
 
-The facade names in the plan (`ordersService.v1.orders.getOrderTimeline`) arrive in Phase 3. Today a client is the folder of a spec, and an operation is a static method of a class named after its tag, for example `Orders.getOrderTimeline(...)` from `src/generated/orders-service-v1/`.
+The facade names in the plan (`testclient.ordersService.v1.orders.getOrderTimeline`) exist since ALP-33. When this page was written, a client was the folder of a spec, and an operation was a static method of a class named after its tag, for example `Orders.getOrderTimeline(...)` from `src/generated/orders-service-v1/`. The facade wraps those static methods.
 
 ## 1. Customers: optional `preferredLanguage` (v1.1.0)
 
@@ -76,7 +78,7 @@ Generated diff (`orders-service-v1/sdk.gen.ts`, shortened):
 `types.gen.ts` gains `OrderTimeline`, `OrderTimelineEntry` and `GetOrderTimelineData`, `Error`, `Errors`, `Response` and `Responses`. The `200` response is `OrderTimeline`, and the errors are `403`, `404` and `429`, each a `Problem`.
 
 - **Held.** The new method is on the `Orders` class, next to `getOrder`, and no existing signature changed.
-- **Different from the plan.** The operation is a static method (`Orders.getOrderTimeline({ orderId })`), as every operation is. The plan wrote it as an instance method of a facade.
+- **Different from the plan.** The operation is a static method (`Orders.getOrderTimeline({ orderId })`), as every operation is. The plan wrote it as an instance method of a facade. The facade (ALP-33) gives it the name the plan wrote, `testclient.ordersService.v1.orders.getOrderTimeline({ orderId })`.
 
 ## 3. Orders: optional `notes` (v1.1.0)
 
@@ -138,7 +140,7 @@ Result:
 
 - **Held.** The only change to the output is a new folder, `orders-service-v2`, with six operations. Every `v1` folder is identical to the state before.
 - Between `orders-service-v1` and `orders-service-v2` the generated code differs in the `/v2` urls, `shippingAddressId: string` in `CreateOrder` and `Order`, and two doc comments. The runtime copies are identical.
-- **A thing to know.** Both folders export classes named `Orders` and `Products`. Nothing collides, because each is its own module, but a file that imports from both must rename one. The Phase 3 facade is where the version segment (`ordersService.v1`, `ordersService.v2`) hides this.
+- **A thing to know.** Both folders export classes named `Orders` and `Products`. Nothing collides, because each is its own module, but a file that imports from both must rename one. The facade (ALP-33) hides this with the version segment: `ordersService.v1` and `ordersService.v2` each have their own groups.
 
 Compile check, with a small scratch file that imports the generated types (not committed). Lines that compile are left out:
 
@@ -185,7 +187,6 @@ Result:
 
 ## What is not verified
 
-- The effect on example tests. Those tests do not exist yet (Phase 4), so every "none" in the plan is still a claim.
-- The facade names. They arrive in Phase 3.
+- The effect on example tests. The only examples are the Orders ones (ALP-36), and none of them calls an operation that these states change, so every "none" in the plan is still a claim until the compile-time proof of Phase 4.
 - The backend's real bundles. The edits were applied by hand to our copies of the specs, from the backend's notes. Repeat the steps when the backend publishes its 1.1.0 and `v2` files.
 - The optional `Deprecation` and `Sunset` headers on `/v1` that the notes describe. They are not in the states.
