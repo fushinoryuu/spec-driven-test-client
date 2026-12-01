@@ -135,7 +135,7 @@ It is built when a service is first read, not when the package is imported, so a
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
 
 ## Types
 
