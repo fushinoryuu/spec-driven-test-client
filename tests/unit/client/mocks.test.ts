@@ -10,7 +10,7 @@ import { baseUrlVariable, createClient, expectStatus } from '../../../src/client
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const SPECS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'specs');
-const KEY = { APITEST_LOCAL_TESTS_API_KEY: 'a-key-for-the-mocks' };
+const KEY = { TESTCLIENT_LOCAL_TESTS_API_KEY: 'a-key-for-the-mocks' };
 
 let mocks: RunningMock[];
 const ordersUrl = (): string => mocks.find((mock) => mock.service === 'orders-service')!.url;

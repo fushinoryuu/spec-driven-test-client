@@ -25,7 +25,7 @@ function json(status: number, body: unknown): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-const TESTS_KEY = { APITEST_DEV_TESTS_API_KEY: KEY };
+const TESTS_KEY = { TESTCLIENT_DEV_TESTS_API_KEY: KEY };
 
 describe('the environment', () => {
     it('is the env option first', () => {
@@ -52,17 +52,17 @@ describe('the environment', () => {
     });
 
     it('names the variables after the stage, the service and the caller', () => {
-        expect(apiKeyVariable('dev', 'tests')).toBe('APITEST_DEV_TESTS_API_KEY');
-        expect(apiKeyVariable('local', 'tests')).toBe('APITEST_LOCAL_TESTS_API_KEY');
-        expect(baseUrlVariable('dev', 'ordersService')).toBe('APITEST_DEV_ORDERS_SERVICE_BASE_URL');
-        expect(baseUrlVariable('prod', 'customersService')).toBe('APITEST_PROD_CUSTOMERS_SERVICE_BASE_URL');
+        expect(apiKeyVariable('dev', 'tests')).toBe('TESTCLIENT_DEV_TESTS_API_KEY');
+        expect(apiKeyVariable('local', 'tests')).toBe('TESTCLIENT_LOCAL_TESTS_API_KEY');
+        expect(baseUrlVariable('dev', 'ordersService')).toBe('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
+        expect(baseUrlVariable('prod', 'customersService')).toBe('TESTCLIENT_PROD_CUSTOMERS_SERVICE_BASE_URL');
     });
 });
 
 describe('the base URL of a service', () => {
     it('is the mock URL on local, from TEST_ENV', async () => {
         const { requests, fetch } = recorder();
-        const client = createClient({ fetch, variables: { TEST_ENV: 'local', APITEST_LOCAL_TESTS_API_KEY: KEY } });
+        const client = createClient({ fetch, variables: { TEST_ENV: 'local', TESTCLIENT_LOCAL_TESTS_API_KEY: KEY } });
 
         await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
@@ -71,7 +71,7 @@ describe('the base URL of a service', () => {
 
     it('is the variable on dev, where config has no URL', async () => {
         const { requests, fetch } = recorder();
-        const client = createClient({ fetch, variables: { ...TESTS_KEY, APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'https://abc.example.test/dev' } });
+        const client = createClient({ fetch, variables: { ...TESTS_KEY, TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'https://abc.example.test/dev' } });
 
         await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
@@ -80,7 +80,7 @@ describe('the base URL of a service', () => {
 
     it('takes the baseUrls option over the variable, and the variable over the config', async () => {
         const { requests, fetch } = recorder();
-        const variables = { TEST_ENV: 'local', APITEST_LOCAL_TESTS_API_KEY: KEY, APITEST_LOCAL_ORDERS_SERVICE_BASE_URL: 'http://variable.test' };
+        const variables = { TEST_ENV: 'local', TESTCLIENT_LOCAL_TESTS_API_KEY: KEY, TESTCLIENT_LOCAL_ORDERS_SERVICE_BASE_URL: 'http://variable.test' };
 
         await createClient({ fetch, variables }).ordersService.v0.operations.getHealth();
         await createClient({ fetch, variables, baseUrls: { ordersService: 'http://option.test' } }).ordersService.v0.operations.getHealth();
@@ -96,14 +96,14 @@ describe('the base URL of a service', () => {
 
     it('falls through to the next source when a baseUrls entry or a variable is empty', async () => {
         const { requests, fetch } = recorder();
-        const local = { TEST_ENV: 'local', APITEST_LOCAL_TESTS_API_KEY: KEY };
+        const local = { TEST_ENV: 'local', TESTCLIENT_LOCAL_TESTS_API_KEY: KEY };
 
         // An empty variable (an unset shell variable in CI, for example) falls to config/environments.ts.
-        await createClient({ fetch, variables: { ...local, APITEST_LOCAL_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth();
+        await createClient({ fetch, variables: { ...local, TESTCLIENT_LOCAL_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth();
         // An empty baseUrls entry falls to the variable.
-        await createClient({ fetch, baseUrls: { ordersService: '' }, variables: { ...local, APITEST_LOCAL_ORDERS_SERVICE_BASE_URL: 'http://variable.test' } }).ordersService.v0.operations.getHealth();
+        await createClient({ fetch, baseUrls: { ordersService: '' }, variables: { ...local, TESTCLIENT_LOCAL_ORDERS_SERVICE_BASE_URL: 'http://variable.test' } }).ordersService.v0.operations.getHealth();
         // Both empty, on a stage with no static URL: nothing is left, and no request is sent.
-        const none = await thrownBy(() => createClient({ fetch, baseUrls: { ordersService: '' }, variables: { APITEST_DEV_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth());
+        const none = await thrownBy(() => createClient({ fetch, baseUrls: { ordersService: '' }, variables: { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth());
 
         expect(requests.map((request) => new URL(request.url).host)).toEqual(['127.0.0.1:4011', 'variable.test']);
         expect(none).toBeInstanceOf(ApiTestError);
@@ -114,10 +114,10 @@ describe('the base URL of a service', () => {
         const { requests, fetch } = recorder();
         const variables: Record<string, string | undefined> = {};
         const first = createClient({ fetch, variables });
-        variables.APITEST_DEV_ORDERS_SERVICE_BASE_URL = 'http://run-1.test';
+        variables.TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL = 'http://run-1.test';
         await first.ordersService.v0.operations.getHealth();
 
-        variables.APITEST_DEV_ORDERS_SERVICE_BASE_URL = 'http://run-2.test';
+        variables.TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL = 'http://run-2.test';
         await createClient({ fetch, variables }).ordersService.v0.operations.getHealth();
 
         expect(requests.map((request) => new URL(request.url).host)).toEqual(['run-1.test', 'run-2.test']);
@@ -131,7 +131,7 @@ describe('the base URL of a service', () => {
 
         expect(error).toBeInstanceOf(ApiTestError);
         expect((error as ApiTestError).message).toContain('No base URL for ordersService in the dev environment');
-        expect((error as ApiTestError).message).toContain('APITEST_DEV_ORDERS_SERVICE_BASE_URL');
+        expect((error as ApiTestError).message).toContain('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
         expect((error as ApiTestError).message).toContain('baseUrls.ordersService');
         expect((error as ApiTestError).message).toContain('has a URL in config/environments.ts for local');
         expect(requests).toEqual([]);
@@ -144,12 +144,12 @@ describe('the base URL of a service', () => {
 
     it('rejects a URL that is not http or https, and never prints it', async () => {
         const secret = 'ftp://user:pa55word@host.test';
-        const client = createClient({ auth: noAuth, variables: { APITEST_DEV_ORDERS_SERVICE_BASE_URL: secret } });
+        const client = createClient({ auth: noAuth, variables: { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: secret } });
 
         const error = (await thrownBy(() => client.ordersService.v0.operations.getHealth())) as ApiTestError;
 
         expect(error).toBeInstanceOf(ApiTestError);
-        expect(error.message).toContain('APITEST_DEV_ORDERS_SERVICE_BASE_URL');
+        expect(error.message).toContain('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
         expect(error.message).not.toContain('pa55word');
         expect(() => createClient({ baseUrls: { ordersService: 'not a url' }, variables: {} })).toThrow('baseUrls.ordersService is not a URL');
     });
@@ -158,7 +158,7 @@ describe('the base URL of a service', () => {
 describe('the API key', () => {
     it('is sent on a route that needs one, in x-api-key', async () => {
         const { requests, fetch } = recorder();
-        const client = createClient({ fetch, variables: { ...TESTS_KEY, APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' } });
+        const client = createClient({ fetch, variables: { ...TESTS_KEY, TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' } });
 
         await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
         await client.ordersService.v1.products.listProducts();
@@ -168,7 +168,7 @@ describe('the API key', () => {
 
     it('is not sent on an open route, which also works with no key set', async () => {
         const { requests, fetch } = recorder();
-        const client = createClient({ fetch, variables: { APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' } });
+        const client = createClient({ fetch, variables: { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' } });
 
         const response = await client.ordersService.v0.operations.getHealth();
 
@@ -178,7 +178,7 @@ describe('the API key', () => {
 
     it('is read from the variable of the selected stage and caller only', async () => {
         const { requests, fetch } = recorder();
-        const variables = { TEST_ENV: 'local', APITEST_DEV_TESTS_API_KEY: 'dev-key-value', APITEST_LOCAL_SERVICES_API_KEY: 'services-key-value', APITEST_LOCAL_TESTS_API_KEY: KEY };
+        const variables = { TEST_ENV: 'local', TESTCLIENT_DEV_TESTS_API_KEY: 'dev-key-value', TESTCLIENT_LOCAL_SERVICES_API_KEY: 'services-key-value', TESTCLIENT_LOCAL_TESTS_API_KEY: KEY };
 
         await createClient({ fetch, variables }).ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
@@ -187,14 +187,14 @@ describe('the API key', () => {
 
     it('is missing: the call stops before a request, and the error names the variable', async () => {
         const { requests, fetch } = recorder();
-        const variables = { TEST_ENV: 'local', APITEST_LOCAL_SERVICES_API_KEY: 'services-key-value', APITEST_DEV_TESTS_API_KEY: 'dev-key-value' };
+        const variables = { TEST_ENV: 'local', TESTCLIENT_LOCAL_SERVICES_API_KEY: 'services-key-value', TESTCLIENT_DEV_TESTS_API_KEY: 'dev-key-value' };
 
         const error = (await createClient({ fetch, variables })
             .ordersService.v1.orders.getOrder({ orderId: 'o-1' })
             .catch((caught: unknown) => caught)) as ApiTestError;
 
         expect(error).toBeInstanceOf(ApiTestError);
-        expect(error.message).toBe('No API key for the tests caller on local. Set APITEST_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.');
+        expect(error.message).toBe('No API key for the tests caller on local. Set TESTCLIENT_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.');
         expect(requests).toEqual([]);
     });
 
@@ -206,10 +206,10 @@ describe('the API key', () => {
 
     it('can be left out with noAuth, and an empty value counts as missing', async () => {
         const { requests, fetch } = recorder();
-        const base = { APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
+        const base = { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
 
         await createClient({ fetch, auth: noAuth, variables: base }).ordersService.v1.orders.getOrder({ orderId: 'o-1' });
-        const empty = await createClient({ fetch, variables: { ...base, APITEST_DEV_TESTS_API_KEY: '' } })
+        const empty = await createClient({ fetch, variables: { ...base, TESTCLIENT_DEV_TESTS_API_KEY: '' } })
             .ordersService.v1.orders.getOrder({ orderId: 'o-1' })
             .catch((caught: unknown) => caught);
 
@@ -221,7 +221,7 @@ describe('the API key', () => {
     it('goes in the header a provider names, and a provider can be a function of the context', async () => {
         const { requests, fetch } = recorder();
         const contexts: AuthContext[] = [];
-        const base = { APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
+        const base = { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
 
         await createClient({ fetch, variables: base, auth: apiKeyAuth('static-value', { header: 'x-other-key' }) }).ordersService.v1.orders.getOrder({ orderId: 'o-1' });
         await createClient({
@@ -241,7 +241,7 @@ describe('the API key', () => {
     });
 
     it('does not appear in an error, a message, or a failed assertion', async () => {
-        const base = { ...TESTS_KEY, APITEST_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
+        const base = { ...TESTS_KEY, TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: 'http://orders.test' };
         const failures: unknown[] = [];
 
         // A network error, with the key in the request that failed.
@@ -304,41 +304,41 @@ describe('the default client', () => {
         vi.stubEnv('TEST_ENV', 'staging');
         vi.resetModules();
 
-        const { apitest } = await import('../../../src/client/index.ts');
+        const { testclient } = await import('../../../src/client/index.ts');
 
-        expect(Object.keys(apitest)).toEqual(['ordersService']);
-        expect(() => apitest.ordersService).toThrow('Unknown environment "staging" (from TEST_ENV)');
+        expect(Object.keys(testclient)).toEqual(['ordersService']);
+        expect(() => testclient.ordersService).toThrow('Unknown environment "staging" (from TEST_ENV)');
     });
 
     it('is built from the variables on first use and then stays the same', async () => {
         const { requests, fetch } = recorder();
         vi.stubEnv('TEST_ENV', 'local');
-        vi.stubEnv('APITEST_LOCAL_TESTS_API_KEY', KEY);
+        vi.stubEnv('TESTCLIENT_LOCAL_TESTS_API_KEY', KEY);
         vi.stubGlobal('fetch', fetch);
         vi.resetModules();
 
-        const { apitest } = await import('../../../src/client/index.ts');
-        const response = await apitest.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
+        const { testclient } = await import('../../../src/client/index.ts');
+        const response = await testclient.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
         expect(response.status).toBe(200);
         expect(requests[0].url).toBe('http://127.0.0.1:4011/v1/orders/o-1');
         expect(requests[0].headers.get('x-api-key')).toBe(KEY);
-        expect(apitest.ordersService).toBe(apitest.ordersService);
+        expect(testclient.ordersService).toBe(testclient.ordersService);
     });
 
     it('can never write to a protected environment, even with the variable set, and still reads', async () => {
         const { requests, fetch } = recorder();
         vi.stubEnv('TEST_ENV', 'prod');
-        vi.stubEnv('APITEST_ALLOW_PROTECTED_WRITES', '1');
-        vi.stubEnv('APITEST_PROD_ORDERS_SERVICE_BASE_URL', 'http://orders.test');
-        vi.stubEnv('APITEST_PROD_TESTS_API_KEY', KEY);
+        vi.stubEnv('TESTCLIENT_ALLOW_PROTECTED_WRITES', '1');
+        vi.stubEnv('TESTCLIENT_PROD_ORDERS_SERVICE_BASE_URL', 'http://orders.test');
+        vi.stubEnv('TESTCLIENT_PROD_TESTS_API_KEY', KEY);
         vi.stubGlobal('fetch', fetch);
         vi.resetModules();
 
         // The module is imported again after the reset, so the error class is the one of this import.
-        const { apitest, ApiTestError: BlockedError } = await import('../../../src/client/index.ts');
-        const error = await apitest.ordersService.v1.orders.createOrder({ 'Idempotency-Key': 'key-1', createOrder: { customerId: 'c-1', items: [{ productId: 'p-1', quantity: 1 }] } }).catch((caught: unknown) => caught);
-        const read = await apitest.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
+        const { testclient, ApiTestError: BlockedError } = await import('../../../src/client/index.ts');
+        const error = await testclient.ordersService.v1.orders.createOrder({ 'Idempotency-Key': 'key-1', createOrder: { customerId: 'c-1', items: [{ productId: 'p-1', quantity: 1 }] } }).catch((caught: unknown) => caught);
+        const read = await testclient.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
         expect(error).toBeInstanceOf(BlockedError);
         expect((error as ApiTestError).message).toContain('Blocked POST /v1/orders');

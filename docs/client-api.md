@@ -2,14 +2,14 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the protected-environment guard, the call shape, the helpers `expectStatus` and `expectProblem`, and the first Storefront examples.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `testclient` client, the correlation id and the timeouts, the protected-environment guard, the call shape, the helpers `expectStatus` and `expectProblem`, and the first Storefront examples.
 
 ## The client
 
 `createClient` gives the client of the services in the package. A call reads as `client.<service>.<version>.<group>.<operation>(request)`:
 
 ```ts
-const client = createClient({ env: 'local' }); // or set TEST_ENV=local and use `apitest`, below
+const client = createClient({ env: 'local' }); // or set TEST_ENV=local and use `testclient`, below
 
 const created = await client.ordersService.v1.orders.createOrder({ 'Idempotency-Key': key, createOrder: { customerId, items } });
 const order = expectStatus(201, created);
@@ -64,14 +64,14 @@ The `0.1.0` package has the Orders service only:
 **The base URL of a service** is chosen in this order, and the first one found wins:
 
 1. The `baseUrls` option of `createClient`.
-2. The variable `APITEST_<STAGE>_<SERVICE>_BASE_URL`, where `<SERVICE>` is the spec name in upper case with underscores. For Orders on `dev` it is `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
+2. The variable `TESTCLIENT_<STAGE>_<SERVICE>_BASE_URL`, where `<SERVICE>` is the spec name in upper case with underscores. For Orders on `dev` it is `TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL`.
 3. `config/environments.ts`. `local` has the URLs of the [mocks](../mock/README.md). `dev` and `prod` have none, because no service API is kept up on either stage.
 
 The `dev` stage is recreated on every backend run and its URLs change each time, so the URL is read when a service is first used and is never kept between clients or runs. A service with no URL stops that call with the variable to set. A URL that is not `http` or `https` is refused, and the error names the variable and never prints the value. A trailing slash is removed.
 
-**The API key** is the `tests` key, sent in the `x-api-key` header, and only on a route that needs one. The generated client marks those routes in the spec, so `GET /v0/health` and `GET /v0/version` never carry it. It is read from `APITEST_<STAGE>_TESTS_API_KEY` when a route first needs it (for example `APITEST_DEV_TESTS_API_KEY`), so an open route works with no key set.
+**The API key** is the `tests` key, sent in the `x-api-key` header, and only on a route that needs one. The generated client marks those routes in the spec, so `GET /v0/health` and `GET /v0/version` never carry it. It is read from `TESTCLIENT_<STAGE>_TESTS_API_KEY` when a route first needs it (for example `TESTCLIENT_DEV_TESTS_API_KEY`), so an open route works with no key set.
 
-- A missing or empty key stops the call before any request, with an `ApiTestError` that names the variable: `No API key for the tests caller on local. Set APITEST_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.`
+- A missing or empty key stops the call before any request, with an `ApiTestError` that names the variable: `No API key for the tests caller on local. Set TESTCLIENT_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.`
 - The mocks answer 403 on a protected route with no key and accept any non-empty value, so `local` needs the variable set to anything.
 - The library reads `process.env` only. It does not load a `.env` file. Use `node --env-file=.env` or the test runner's own loading.
 - Only the key of the stage and the caller that were selected is read. The `services` key is never loaded, and `caller: 'services'` is refused. `caller: 'admin'` is refused until it is supported.
@@ -120,13 +120,13 @@ The guard is the first step of the request interceptor of every generated client
 A blocked write reads:
 
 ```text
-Blocked POST /v1/orders: the prod environment is protected and allows only GET, HEAD, OPTIONS. No request was sent. To write there on purpose, both are needed: set APITEST_ALLOW_PROTECTED_WRITES=1, and pass { allowProtectedWrites: true } to createClient. Still to do: set APITEST_ALLOW_PROTECTED_WRITES=1.
+Blocked POST /v1/orders: the prod environment is protected and allows only GET, HEAD, OPTIONS. No request was sent. To write there on purpose, both are needed: set TESTCLIENT_ALLOW_PROTECTED_WRITES=1, and pass { allowProtectedWrites: true } to createClient. Still to do: set TESTCLIENT_ALLOW_PROTECTED_WRITES=1.
 ```
 
 **The unlock** needs both parts, so neither a variable left in a CI job nor one line in a test can open `prod` alone:
 
 ```sh
-APITEST_ALLOW_PROTECTED_WRITES=1 TEST_ENV=prod npx vitest run
+TESTCLIENT_ALLOW_PROTECTED_WRITES=1 TEST_ENV=prod npx vitest run
 ```
 
 ```ts
@@ -134,7 +134,7 @@ const client = createClient({ env: 'prod', allowProtectedWrites: true });
 ```
 
 - Only the value `1` counts for the variable. It is read at every write, so removing it blocks the next one.
-- The default client `apitest` has no options, so it can never write to a protected environment.
+- The default client `testclient` has no options, so it can never write to a protected environment.
 - Every write that the unlock allows is logged as a warning with the method, the path and the stage, and no key or query string. A read is not logged.
 - On a stage that is not protected, the unlock does nothing and nothing is logged.
 - The per-test marker of the Phase 3 plan arrives with the fixtures (slice C), and the `full` project refuses a protected stage in global setup (slices C and E).
@@ -151,12 +151,12 @@ It goes to `console.info`, and the warning of an allowed write goes to `console.
 
 ## The default client
 
-`apitest` is the client for the common case, built from `TEST_ENV` and the `APITEST_*` variables:
+`testclient` is the client for the common case, built from `TEST_ENV` and the `TESTCLIENT_*` variables:
 
 ```ts
-import { apitest, expectStatus } from 'spec-driven-test-client';
+import { testclient, expectStatus } from 'spec-driven-test-client';
 
-const response = await apitest.ordersService.v1.orders.getOrder({ orderId });
+const response = await testclient.ordersService.v1.orders.getOrder({ orderId });
 ```
 
 It is built when a service is first read, not when the package is imported, so a wrong `TEST_ENV` never breaks the import of `expectStatus`, and the error appears at the first call. Use `createClient` to choose the options.
@@ -262,18 +262,18 @@ The error never carries a header, an API key or a query string.
 
 ```sh
 TEST_ENV=dev \
-APITEST_DEV_ORDERS_SERVICE_BASE_URL=<the base URL of the service, with no /v1> \
-APITEST_DEV_TESTS_API_KEY=<the tests key> \
-APITEST_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
+TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL=<the base URL of the service, with no /v1> \
+TESTCLIENT_DEV_TESTS_API_KEY=<the tests key> \
+TESTCLIENT_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
 npx vitest run tests/examples/storefront/orders.test.ts
 ```
 
-| Variable                              | Why                                                                                                                                                                                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEST_ENV=dev`                        | Picks the stage. The file runs against the mocks when it is unset or `local`                                                                                                                                                    |
-| `APITEST_DEV_ORDERS_SERVICE_BASE_URL` | The `dev` stage is recreated by every backend run, so its URL is not in the repository. See [Environments](#environments-and-the-api-key)                                                                                       |
-| `APITEST_DEV_TESTS_API_KEY`           | The `tests` key of the stage                                                                                                                                                                                                    |
-| `APITEST_EXAMPLE_CUSTOMER_ID`         | Only these examples read it. `createOrder` answers 422 for a customer that does not exist, and the customers service is not in the package yet, so a test cannot create one. The mocks accept any id, so it is not needed there |
+| Variable                                 | Why                                                                                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_ENV=dev`                           | Picks the stage. The file runs against the mocks when it is unset or `local`                                                                                                                                                    |
+| `TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL` | The `dev` stage is recreated by every backend run, so its URL is not in the repository. See [Environments](#environments-and-the-api-key)                                                                                       |
+| `TESTCLIENT_DEV_TESTS_API_KEY`           | The `tests` key of the stage                                                                                                                                                                                                    |
+| `TESTCLIENT_EXAMPLE_CUSTOMER_ID`         | Only these examples read it. `createOrder` answers 422 for a customer that does not exist, and the customers service is not in the package yet, so a test cannot create one. The mocks accept any id, so it is not needed there |
 
 Run it against `dev` only. `createOrder` writes, and the guard refuses it on `prod`. The orders it places stay on the stage, because cleanup comes with the fixtures (slice C). The first call after a pause of the customers database can answer 503 until the warm-up hook arrives (slice B), so run it again.
 

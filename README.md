@@ -1,6 +1,6 @@
 # spec-driven-test-client
 
-Generates typed clients for backend services from their OpenAPI specs, so integration tests can call `apitest.service.version.group.operation(request)` and get autocomplete and compile-time checks. The workflow is: change the spec, regenerate, publish.
+Generates typed clients for backend services from their OpenAPI specs, so integration tests can call `testclient.service.version.group.operation(request)` and get autocomplete and compile-time checks. The workflow is: change the spec, regenerate, publish.
 
 The package is not published yet. The generation pipeline is built, and the plan is to publish a first version with the Orders service, then add the other services slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
 
@@ -116,7 +116,7 @@ npm run check-stage -- dev --warmup
 **Configuration.**
 
 - Base URLs per stage are in [config/environments.ts](config/environments.ts), keyed by service name (`orders-service`). `local` has the default URLs of the mocks. `dev` and `prod` have no URLs yet, because no service API is kept up on either stage. Until the backend publishes its stage manifest, add them there by hand. The `dev` stage is recreated on every backend pull request run, so its URLs change each time.
-- The key for `--warmup` is read from the environment variable `APITEST_<STAGE>_TESTS_API_KEY` (for example `APITEST_DEV_TESTS_API_KEY`), set from the backend's key retrieval script or an untracked `.env` file. The script sends it only to the readiness route and never prints it.
+- The key for `--warmup` is read from the environment variable `TESTCLIENT_<STAGE>_TESTS_API_KEY` (for example `TESTCLIENT_DEV_TESTS_API_KEY`), set from the backend's key retrieval script or an untracked `.env` file. The script sends it only to the readiness route and never prints it.
 
 The script uses plain `fetch`. It does not need the generated clients.
 
@@ -124,12 +124,12 @@ The script uses plain `fetch`. It does not need the generated clients.
 
 The client reads these from the process environment. The full rules are in [docs/client-api.md](docs/client-api.md#environments-and-the-api-key).
 
-| Variable                             | Meaning                                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `TEST_ENV`                           | The environment: `dev` (the default), `prod` or `local` (the mocks)                                                             |
-| `APITEST_<STAGE>_<SERVICE>_BASE_URL` | The base URL of a service on a stage, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`. It wins over `config/environments.ts`      |
-| `APITEST_<STAGE>_TESTS_API_KEY`      | The `tests` API key of a stage, such as `APITEST_DEV_TESTS_API_KEY`. The mocks accept any non-empty value. It is never printed  |
-| `APITEST_ALLOW_PROTECTED_WRITES`     | `1` is half of the unlock for writes to a protected environment (`prod`). The other half is an option, see `docs/client-api.md` |
+| Variable                                | Meaning                                                                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_ENV`                              | The environment: `dev` (the default), `prod` or `local` (the mocks)                                                               |
+| `TESTCLIENT_<STAGE>_<SERVICE>_BASE_URL` | The base URL of a service on a stage, such as `TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL`. It wins over `config/environments.ts`     |
+| `TESTCLIENT_<STAGE>_TESTS_API_KEY`      | The `tests` API key of a stage, such as `TESTCLIENT_DEV_TESTS_API_KEY`. The mocks accept any non-empty value. It is never printed |
+| `TESTCLIENT_ALLOW_PROTECTED_WRITES`     | `1` is half of the unlock for writes to a protected environment (`prod`). The other half is an option, see `docs/client-api.md`   |
 
 ## Local mocks
 

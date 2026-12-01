@@ -35,15 +35,15 @@ The hand-off document says to record the commit and each `info.version` next to 
 
 Bundled specs are named `<service>-service-v<N>.yaml`. The facade name is the camel-cased file name without the version suffix (`orders-service-v1.yaml` gives `ordersService`), and the suffix is the version segment (`v1`). The file suffix, the path prefix and the key in `specVersions` agree. The backend confirmed this on 2026-11-02 and the names are final.
 
-| Spec file                        | Calls look like                                                 |
-| -------------------------------- | --------------------------------------------------------------- |
-| `customers-service-v0.yaml`      | `apitest.customersService.v0.operations.getReadiness()`         |
-| `customers-service-v1.yaml`      | `apitest.customersService.v1.customers.createCustomer({ ... })` |
-| `orders-service-v0.yaml`         | `apitest.ordersService.v0.operations.getVersion()`              |
-| `orders-service-v1.yaml`         | `apitest.ordersService.v1.orders.createOrder({ ... })`          |
-| `shipping-service-v0.yaml`       | `apitest.shippingService.v0.operations.getVersion()`            |
-| `shipping-service-v1.yaml`       | `apitest.shippingService.v1.shipments.getShipment({ ... })`     |
-| `orders-service-v2.yaml` (later) | `apitest.ordersService.v2.orders.createOrder({ ... })`          |
+| Spec file                        | Calls look like                                                    |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `customers-service-v0.yaml`      | `testclient.customersService.v0.operations.getReadiness()`         |
+| `customers-service-v1.yaml`      | `testclient.customersService.v1.customers.createCustomer({ ... })` |
+| `orders-service-v0.yaml`         | `testclient.ordersService.v0.operations.getVersion()`              |
+| `orders-service-v1.yaml`         | `testclient.ordersService.v1.orders.createOrder({ ... })`          |
+| `shipping-service-v0.yaml`       | `testclient.shippingService.v0.operations.getVersion()`            |
+| `shipping-service-v1.yaml`       | `testclient.shippingService.v1.shipments.getShipment({ ... })`     |
+| `orders-service-v2.yaml` (later) | `testclient.ordersService.v2.orders.createOrder({ ... })`          |
 
 ## Assumptions the library makes about the drafts
 
@@ -123,7 +123,7 @@ Gaps found so far were raised and settled in the exchange of relays on 2026-11-0
 - **How to get the keys.** In the backend checkout, run `npm run get-api-keys -- --stage <stage>` after the platform stack of that stage is deployed ([steps](https://github.com/fushinoryuu/storefront-backend/blob/main/docs/aws-setup.md#api-keys)). It writes the three values to `.api-keys/<stage>.json`, which git ignores, and prints no value. Keys are issued per stage and per caller type, and their values change on every deploy of the stage. The `dev` stage is recreated on every backend pull request run, so it has keys only while its platform stack is up, and fresh ones each time: take fresh values on every run.
 - **Checked for `prod`.** On 2026-11-28 the maintainer ran the script for `prod` and got the keys (ALP-23). Nothing was run for `dev`, whose platform stack is destroyed after each run. The rest of this section comes from the backend's roadmap, docs and code.
 - **Where they go.** Keys live in environment variables, or in the CI secret store. They never appear in a file in the repository.
-- **Variable names.** `APITEST_<ENV>_<CALLER>_API_KEY`, with the environment and caller type in upper case: `APITEST_DEV_TESTS_API_KEY`, `APITEST_PROD_TESTS_API_KEY`, `APITEST_DEV_ADMIN_API_KEY`.
+- **Variable names.** `TESTCLIENT_<ENV>_<CALLER>_API_KEY`, with the environment and caller type in upper case: `TESTCLIENT_DEV_TESTS_API_KEY`, `TESTCLIENT_PROD_TESTS_API_KEY`, `TESTCLIENT_DEV_ADMIN_API_KEY`.
 - **Local use.** Copy [.env.example](../.env.example) to `.env` at the repository root and fill in the values. `.env` and `.env.*` are ignored by git (see `.gitignore`), except `.env.example`, which lists the variable names with no values.
 - **Which key.** `tests` is enough for most work, and it is the default. `admin` is only for the shipping simulation tests, on `dev`. The `services` key is for service-to-service calls and is never used by tests, and the library never loads it.
 - **The flag token.** A read-only LaunchDarkly REST API token, the built-in Reader role (the backend confirms it when the token is created). It is a secret like the keys: an environment variable, never printed, never committed. The variable name is set in Phase 3.

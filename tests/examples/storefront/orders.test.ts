@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadMockServices, type MockService } from '../../../mock/server.ts';
-import { apitest, createClient, expectProblem, expectStatus, noAuth } from '../../../src/client/index.ts';
+import { testclient, createClient, expectProblem, expectStatus, noAuth } from '../../../src/client/index.ts';
 
 // The first Storefront-shaped examples: what a test of the Orders service looks like with this library. Each test says which feature it shows.
 //
@@ -11,9 +11,9 @@ import { apitest, createClient, expectProblem, expectStatus, noAuth } from '../.
 // `dev`, with nothing changed in it. The variables to set are in docs/client-api.md ("Running the Storefront examples"):
 //
 //     TEST_ENV=dev \
-//     APITEST_DEV_ORDERS_SERVICE_BASE_URL=<the base URL, with no /v1> \
-//     APITEST_DEV_TESTS_API_KEY=<the tests key> \
-//     APITEST_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
+//     TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL=<the base URL, with no /v1> \
+//     TESTCLIENT_DEV_TESTS_API_KEY=<the tests key> \
+//     TESTCLIENT_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
 //     npx vitest run tests/examples/storefront/orders.test.ts
 //
 // What differs between the two is only what the setup below says. The mocks have no state and answer `getOrder` with the example order
@@ -29,7 +29,7 @@ const onMocks = stage === 'local';
 
 // The customer of the order. The mocks accept any id, and a real stage needs one that exists (the customers service joins the package in a
 // later slice, so a test cannot create one yet). The default is the customer in the example of the Orders spec.
-const customerId = process.env.APITEST_EXAMPLE_CUSTOMER_ID || '3f6c2a1e-8b1d-4c52-9a53-0f4f6d2b7a10';
+const customerId = process.env.TESTCLIENT_EXAMPLE_CUSTOMER_ID || '3f6c2a1e-8b1d-4c52-9a53-0f4f6d2b7a10';
 
 // The requests that the client sent, so a test can look at the headers of a call.
 type Sent = { method: string; path: string; headers: Headers };
@@ -61,7 +61,7 @@ beforeAll(async () => {
         mock = (await loadMockServices(SPECS_DIR, { stage: 'local' })).find((service) => service.service === 'orders-service');
         // The default client reads TEST_ENV and the key from the environment, as it does in a real project. The mocks accept any non-empty key.
         vi.stubEnv('TEST_ENV', 'local');
-        vi.stubEnv('APITEST_LOCAL_TESTS_API_KEY', 'a-key-for-the-mocks');
+        vi.stubEnv('TESTCLIENT_LOCAL_TESTS_API_KEY', 'a-key-for-the-mocks');
     }
     vi.stubGlobal('fetch', recordingFetch(onMocks ? fetchFromMock(mock!) : globalThis.fetch));
 });
@@ -82,10 +82,10 @@ function clientThatAsksFor404() {
 }
 
 describe('the Orders service', () => {
-    // Shows: the default client `apitest`, an operation with no request (`getVersion` takes nothing), `expectStatus` returning the typed body,
+    // Shows: the default client `testclient`, an operation with no request (`getVersion` takes nothing), `expectStatus` returning the typed body,
     // and that an open route needs no key.
     it('reports the build and the spec versions it serves', async () => {
-        const version = await expectStatus(200, apitest.ordersService.v0.operations.getVersion());
+        const version = await expectStatus(200, testclient.ordersService.v0.operations.getVersion());
 
         expect(version.stage).toBe(stage);
         expect(version.buildId).not.toBe('');
@@ -95,7 +95,7 @@ describe('the Orders service', () => {
 
     // Shows: the `tests` key sent on a route that needs one (the mock answers 403 without it), and the optional request (`listProducts()`).
     it('lists the products, with the key of the tests caller', async () => {
-        const page = await expectStatus(200, apitest.ordersService.v1.products.listProducts());
+        const page = await expectStatus(200, testclient.ordersService.v1.products.listProducts());
 
         expect(page.items.length).toBeGreaterThan(0);
         expect(page.items[0]).toMatchObject({ productId: expect.any(String), name: expect.any(String), unitPrice: expect.any(Number) });
@@ -105,9 +105,9 @@ describe('the Orders service', () => {
     // Shows: a request typed by the spec (the `Idempotency-Key` header and the body in one object), `expectStatus` on a 201, a response header
     // (`Location`), and the correlation id the library puts on every request.
     it('places an order', async () => {
-        const products = await expectStatus(200, apitest.ordersService.v1.products.listProducts());
+        const products = await expectStatus(200, testclient.ordersService.v1.products.listProducts());
 
-        const response = await apitest.ordersService.v1.orders.createOrder({
+        const response = await testclient.ordersService.v1.orders.createOrder({
             'Idempotency-Key': crypto.randomUUID(),
             createOrder: { customerId, items: [{ productId: products.items[0].productId, quantity: 2 }] }
         });
@@ -123,11 +123,11 @@ describe('the Orders service', () => {
     // not model idempotency (it answers every call with the example order), so here the repeat only proves that both calls went out with
     // the same header, and that the answers agree.
     it('sends a repeated createOrder with the same idempotency key', async () => {
-        const products = await expectStatus(200, apitest.ordersService.v1.products.listProducts());
+        const products = await expectStatus(200, testclient.ordersService.v1.products.listProducts());
         const request = { 'Idempotency-Key': crypto.randomUUID(), createOrder: { customerId, items: [{ productId: products.items[0].productId, quantity: 1 }] } };
 
-        const first = expectStatus(201, await apitest.ordersService.v1.orders.createOrder(request));
-        const second = expectStatus(201, await apitest.ordersService.v1.orders.createOrder(request));
+        const first = expectStatus(201, await testclient.ordersService.v1.orders.createOrder(request));
+        const second = expectStatus(201, await testclient.ordersService.v1.orders.createOrder(request));
 
         const posts = sent.filter((request) => request.method === 'POST' && request.path === '/v1/orders');
         expect(posts).toHaveLength(2);
@@ -138,10 +138,10 @@ describe('the Orders service', () => {
     // Shows: a path parameter, and reading back what a call created. The mock answers with the example order for any id, and its order id is
     // the one of the example that `createOrder` answers with, so the ids agree there too.
     it('gets an order by its id', async () => {
-        const products = await expectStatus(200, apitest.ordersService.v1.products.listProducts());
-        const created = expectStatus(201, await apitest.ordersService.v1.orders.createOrder({ 'Idempotency-Key': crypto.randomUUID(), createOrder: { customerId, items: [{ productId: products.items[0].productId, quantity: 1 }] } }));
+        const products = await expectStatus(200, testclient.ordersService.v1.products.listProducts());
+        const created = expectStatus(201, await testclient.ordersService.v1.orders.createOrder({ 'Idempotency-Key': crypto.randomUUID(), createOrder: { customerId, items: [{ productId: products.items[0].productId, quantity: 1 }] } }));
 
-        const order = await expectStatus(200, apitest.ordersService.v1.orders.getOrder({ orderId: created.orderId }));
+        const order = await expectStatus(200, testclient.ordersService.v1.orders.getOrder({ orderId: created.orderId }));
 
         expect(order.orderId).toBe(created.orderId);
         expect(sent.at(-1)?.path).toBe(`/v1/orders/${created.orderId}`);

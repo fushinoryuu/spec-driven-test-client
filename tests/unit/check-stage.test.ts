@@ -346,7 +346,7 @@ describe('checkStage with --warmup', () => {
 
         expect(report.ok).toBe(false);
         expect(report.services[0].readiness).toEqual({ ok: false });
-        expect(report.services[0].problems).toEqual(['readiness not called: APITEST_DEV_TESTS_API_KEY is not set.']);
+        expect(report.services[0].problems).toEqual(['readiness not called: TESTCLIENT_DEV_TESTS_API_KEY is not set.']);
         expect(server.calls.map((call) => call.url.pathname)).toEqual(['/v0/health', '/v0/version']);
     });
 
@@ -355,7 +355,7 @@ describe('checkStage with --warmup', () => {
 
         const report = await checkStage(options(await specsFolder(), { stage: 'prod', warmup: true, env: { [keyVariableName('dev')]: KEY }, fetch: server.fn }));
 
-        expect(report.services[0].problems).toContain('readiness not called: APITEST_PROD_TESTS_API_KEY is not set.');
+        expect(report.services[0].problems).toContain('readiness not called: TESTCLIENT_PROD_TESTS_API_KEY is not set.');
     });
 
     it('calls only the services whose spec has a getReadiness operation', async () => {

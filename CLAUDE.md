@@ -69,7 +69,7 @@ A reviewer's findings are posted as a Jira comment on the ticket. The fixes go o
 - **TypeScript stays on `~6.0.3`** until typescript-eslint supports 7. Dependabot ignores the major bump. `@types/node` follows the Node pin.
 - **The `minimatch` override** in the root `package.json` stays until the packages that need it release fixes. Drop it then, and run `npm audit`.
 - **Stage values live in `config/environments.ts`.** Do not write a stage name or a base URL inline. The stages are `dev`, `prod` and `local` (the mocks).
-- **API keys** are read from `APITEST_<STAGE>_<CALLER>_API_KEY` environment variables (for example `APITEST_DEV_TESTS_API_KEY`), sent only where needed and never printed. Never load the `services` key. A `.env` file is untracked.
+- **API keys** are read from `TESTCLIENT_<STAGE>_<CALLER>_API_KEY` environment variables (for example `TESTCLIENT_DEV_TESTS_API_KEY`), sent only where needed and never printed. Never load the `services` key. A `.env` file is untracked.
 - **The mocks keep no state** and only enforce what `mock/README.md` lists. Tests that need behavior belong to the stub service (Phase 4) or to the backend project.
 - **Prefer socket-free tests.** The mock tests call `respond()` directly, and the few tests that use real sockets have long timeouts. If `npm test` stalls on TCP connects, check the antivirus web shield before the code.
 - **Dependencies are a cost.** Check what a package pulls in (audit output, install scripts, analytics packages) before adding it, and say what you found.

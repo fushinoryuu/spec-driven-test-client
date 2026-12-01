@@ -8,7 +8,7 @@ import { createGuard } from '../../../src/client/safety.ts';
 type Fetch = typeof globalThis.fetch;
 
 const UNLOCK = { [ALLOW_PROTECTED_WRITES_VARIABLE]: '1' };
-const KEY_VARIABLE = 'APITEST_PROD_TESTS_API_KEY';
+const KEY_VARIABLE = 'TESTCLIENT_PROD_TESTS_API_KEY';
 const KEY = 'a-key-that-must-never-be-printed';
 
 function recorder() {

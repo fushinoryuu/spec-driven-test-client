@@ -68,7 +68,7 @@ describe('the mocks of the Storefront specs', () => {
 
     it('pass the stage readiness check, including the warm-up and the version of every spec', async () => {
         const baseUrls = Object.fromEntries(mocks.map((mock) => [mock.service, mock.url]));
-        const report = await checkStage({ stage: 'local', warmup: true, specsDir: SPECS_DIR, baseUrls, env: { APITEST_LOCAL_TESTS_API_KEY: 'smoke-test-key' } });
+        const report = await checkStage({ stage: 'local', warmup: true, specsDir: SPECS_DIR, baseUrls, env: { TESTCLIENT_LOCAL_TESTS_API_KEY: 'smoke-test-key' } });
         expect(report.problems).toEqual([]);
         expect(report.ok).toBe(true);
         expect((await loadLibrarySpecs(SPECS_DIR)).specs).toHaveLength(6);

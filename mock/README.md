@@ -76,7 +76,7 @@ If a test needs one of these checks, it is not a test for the mock. Use the stub
 ```sh
 npm run mock                                    # in one terminal
 npm run check-stage -- local                    # in another
-APITEST_LOCAL_TESTS_API_KEY=anything npm run check-stage -- local --warmup
+TESTCLIENT_LOCAL_TESTS_API_KEY=anything npm run check-stage -- local --warmup
 ```
 
 Both pass. The key can be any value, because the mock only checks that one is sent. If you start the mocks with `--port`, the URLs in the config no longer match, so use the default ports or change the config.
@@ -91,11 +91,11 @@ import { createClient } from 'spec-driven-test-client';
 // 1. The option. The mocks of `npm run mock` listen on 127.0.0.1:4010 to 4012, and `--port 0` picks free ports.
 createClient({ env: 'local', baseUrls: { ordersService: 'http://127.0.0.1:4011' } });
 
-// 2. The variable APITEST_LOCAL_ORDERS_SERVICE_BASE_URL.
+// 2. The variable TESTCLIENT_LOCAL_ORDERS_SERVICE_BASE_URL.
 // 3. config/environments.ts: the `local` stage already has the default URLs, so TEST_ENV=local needs nothing else.
 ```
 
-Set `APITEST_LOCAL_TESTS_API_KEY` to any value, because a route that needs a key answers 403 without one. [docs/client-api.md](../docs/client-api.md) has the details.
+Set `TESTCLIENT_LOCAL_TESTS_API_KEY` to any value, because a route that needs a key answers 403 without one. [docs/client-api.md](../docs/client-api.md) has the details.
 
 The first Storefront-shaped examples, [tests/examples/storefront/orders.test.ts](../tests/examples/storefront/orders.test.ts), call the mock of the Orders service in memory, with no socket: a fake `fetch` hands each request to `respond()`. `npm test` runs them. A test that needs a real socket starts the mocks with `startMocks({ basePort: 0 })`, as [tests/unit/client/mocks.test.ts](../tests/unit/client/mocks.test.ts) does.
 
