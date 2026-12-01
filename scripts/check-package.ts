@@ -77,8 +77,9 @@ export async function packedFiles(root: string): Promise<string[]> {
     return pack!.files.map((file) => file.path.replaceAll('\\', '/')).sort();
 }
 
-// What a test author writes, in a project that has only the tarball. It is typechecked and then run, as the same file.
-const CONSUMER = `import { createClient, expectStatus, testclient, TestClientError } from 'spec-driven-test-client';
+// What a test author writes, in a project that has only the tarball. It is typechecked and then run, as the same file. It imports the package
+// by the name in `package.json`, so a scoped name needs no change here.
+const consumer = (packageName: string): string => `import { createClient, expectStatus, testclient, TestClientError } from '${packageName}';
 
 // Typecheck only: the default client and its calls have their types. This function is never called.
 export async function types(): Promise<number> {
@@ -128,7 +129,8 @@ export async function checkPackage(root: string): Promise<{ files: string[] }> {
         await writeFile(path.join(project, 'package.json'), JSON.stringify({ name: 'empty-project', private: true, type: 'module' }));
         await step('npm install', NPM, ['install', path.join(packDir, tarball!.filename), '--ignore-scripts', '--no-audit', '--no-fund', '--no-progress'], project);
 
-        await writeFile(path.join(project, 'check.ts'), CONSUMER);
+        const { name } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { name: string };
+        await writeFile(path.join(project, 'check.ts'), consumer(name));
         await writeFile(path.join(project, 'tsconfig.json'), JSON.stringify(CONSUMER_TSCONFIG));
         // The typecheck is the one of this repository, run on the project outside it. The project has no `@types/node` and no `typescript`.
         await step('typecheck', process.execPath, [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', project], project);
