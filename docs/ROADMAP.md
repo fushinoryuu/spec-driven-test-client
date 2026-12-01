@@ -145,6 +145,8 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [ ] Feature flags: a pluggable read-only flag provider (static map, environment variable, LaunchDarkly), flags resolved once per run, and helpers that skip a test with a stated reason (decision record 0014) (slice D)
 - [ ] Stretch: automatic bearer token acquisition and refresh (OAuth2 client credentials) when no API key is configured, built and tested against a mock OAuth2 server first (after slice E, optional)
 - [ ] Middleware: correlation id, redacted logging, timeouts, opt-in retries (slice A: correlation id and timeouts; after slice E: redacted logging and retries)
+    - Done (ALP-34): the correlation id on every request, and the timeout with a default and a per-call override.
+    - Left: redacted logging and opt-in retries (after slice E).
 - [ ] Protected-environment guard (slice A)
 - [ ] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published, with the version bumped by hand (slice A)
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
