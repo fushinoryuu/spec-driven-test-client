@@ -36,6 +36,13 @@ export function requestSummaryOf(response: ApiResponse<unknown>): RequestSummary
     return summaries.get(response);
 }
 
+// The correlation id the request was sent with, kept the same way. A response made by API Gateway itself can have none of its own.
+const sentCorrelationIds = new WeakMap<object, string>();
+
+export function sentCorrelationIdOf(response: ApiResponse<unknown>): string | undefined {
+    return sentCorrelationIds.get(response);
+}
+
 // Calls a generated static method through the given client and returns the normalized response.
 //
 //     const response = await callOperation(client, (options) => Orders.getOrder({ orderId }, options));
@@ -69,6 +76,7 @@ export async function callOperation<TClient, TResult extends GeneratedResult>(cl
 
     const normalized = { ok: response.ok, status: response.status, headers: response.headers, data: response.ok ? result.data : error } as ApiResponse<SuccessData<TResult>>;
     if (summary !== undefined) summaries.set(normalized, summary);
+    if (correlationId !== undefined) sentCorrelationIds.set(normalized, correlationId);
     return normalized;
 }
 
