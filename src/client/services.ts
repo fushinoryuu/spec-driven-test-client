@@ -12,6 +12,7 @@ import * as ordersServiceV0 from '../generated/orders-service-v0/index.ts';
 import * as ordersServiceV0Runtime from '../generated/orders-service-v0/client/index.ts';
 import * as ordersServiceV1 from '../generated/orders-service-v1/index.ts';
 import * as ordersServiceV1Runtime from '../generated/orders-service-v1/client/index.ts';
+import type { TransportClient } from './transport.ts';
 
 // What the facade sets on the client of one service version.
 export type ClientConfig = {
@@ -28,14 +29,14 @@ export type ServiceVersion<TClasses extends object = object> = {
     // The exported classes of the generated module: one per tag, with static methods named by `operationId`.
     classes: TClasses;
     // A new client of this version's folder. Each folder has its own runtime, so a client cannot be shared between versions.
-    createClient: (config: ClientConfig) => unknown;
+    createClient: (config: ClientConfig) => TransportClient;
 };
 
 export type ServiceRegistry = Record<string, Record<string, ServiceVersion>>;
 
 // Describes one version from its generated module and the runtime of the same folder (`<folder>/client/index.ts`).
 // Both are passed as namespace imports, so no name of an operation or a tag is written anywhere.
-export function version<TClasses extends object, TConfig>(classes: TClasses, runtime: { createClient: (config: TConfig) => unknown; createConfig: (override: ClientConfig) => TConfig }): ServiceVersion<TClasses> {
+export function version<TClasses extends object, TConfig>(classes: TClasses, runtime: { createClient: (config: TConfig) => TransportClient; createConfig: (override: ClientConfig) => TConfig }): ServiceVersion<TClasses> {
     return { classes, createClient: (config) => runtime.createClient(runtime.createConfig(config)) };
 }
 

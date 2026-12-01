@@ -1,6 +1,6 @@
-// Base URLs of the services, per stage. This is the minimal static config the stage readiness check
-// reads (scripts/check-stage.ts) until the backend publishes its stage manifest (its Phase 5).
-// Phase 3 extends this file with the environment flags and auth settings.
+// Base URLs of the services, per stage, and the flags of each stage. The stage readiness check
+// (scripts/check-stage.ts) and the client (src/client/config.ts) read this file until the backend
+// publishes its stage manifest (its Phase 5).
 //
 // The key is the service name from the spec file name without the version, so
 // `orders-service-v1.yaml` is `orders-service`. The value is the base URL without the version
@@ -19,6 +19,14 @@
 export const STAGES = ['dev', 'prod', 'local'] as const;
 
 export type Stage = (typeof STAGES)[number];
+
+// What the library does differently on a stage. A `protected` stage allows only safe methods unless a write is
+// allowed on purpose (the protected-environment guard). `prod` is protected, `dev` and `local` are not.
+export const stageSettings: Record<Stage, { protected: boolean }> = {
+    dev: { protected: false },
+    prod: { protected: true },
+    local: { protected: false }
+};
 
 export const environments: Record<Stage, Record<string, string>> = {
     dev: {},

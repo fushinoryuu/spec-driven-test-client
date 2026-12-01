@@ -2,14 +2,14 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the call shape and the helpers `expectStatus` and `expectProblem`. The environment config, the API key and the default `apitest` export are not built yet, and each adds its own section here when it lands.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the call shape and the helpers `expectStatus` and `expectProblem`. The correlation id and the timeouts are not built yet, and each adds its own section here when it lands.
 
 ## The client
 
 `createClient` gives the client of the services in the package. A call reads as `client.<service>.<version>.<group>.<operation>(request)`:
 
 ```ts
-const client = createClient({ baseUrls: { ordersService: 'http://127.0.0.1:4011' }, headers: { 'x-api-key': key } });
+const client = createClient({ env: 'local' }); // or set TEST_ENV=local and use `apitest`, below
 
 const created = await client.ordersService.v1.orders.createOrder({ 'Idempotency-Key': key, createOrder: { customerId, items } });
 const order = expectStatus(201, created);
@@ -35,13 +35,17 @@ The `0.1.0` package has the Orders service only:
 | `v1`    | `orders`     | `listOrders`, `createOrder`, `getOrder`, `cancelOrder` |
 | `v1`    | `products`   | `listProducts`                                         |
 
-**Options of `createClient`:**
+**Options of `createClient`.** All of them are optional.
 
-| Option     | Meaning                                                                                                                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrls` | The base URL of each service, without the version (`http://127.0.0.1:4011`), because every route in a spec already starts with `/v0` or `/v1`. A service with no URL fails when it is first used, with an error that names it |
-| `headers`  | Sent with every request to every service                                                                                                                                                                                      |
-| `fetch`    | A custom `fetch`, for a proxy or for tests                                                                                                                                                                                    |
+| Option      | Meaning                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`       | The environment: `dev`, `prod` or `local`. Without it, the `TEST_ENV` variable, then `dev`. See [Environments](#environments-and-the-api-key)                                                              |
+| `baseUrls`  | The base URL of each service, without the version (`http://127.0.0.1:4011`), because every route in a spec already starts with `/v0` or `/v1`. It wins over the variable and over `config/environments.ts` |
+| `auth`      | The headers that authenticate a route that needs a key, as a provider function. The default sends the `tests` key. `noAuth` sends nothing                                                                  |
+| `caller`    | Who the client calls as. Only `tests` is supported                                                                                                                                                         |
+| `headers`   | Sent with every request to every service                                                                                                                                                                   |
+| `fetch`     | A custom `fetch`, for a proxy or for tests                                                                                                                                                                 |
+| `variables` | Where `TEST_ENV` and the other variables are read from. The default is `process.env`. A test passes its own, so it never depends on the machine                                                            |
 
 **The request.** A call takes one object with the fields of the generated request: the path, query and header parameters and the body, by name. It is optional when every field is optional (`listProducts()`), and there is no argument for an operation with no parameters (`getVersion()`). A call returns the response of [the call shape](#the-call-shape) below, typed with the success model of the operation.
 
@@ -50,6 +54,51 @@ The `0.1.0` package has the Orders service only:
 **No code per operation.** The facade reads the exported classes and their static methods of each registered module, in the types and at run time. An operation, or a tag, added to a spec appears after `npm run generate`, with no change in the facade. A new service is its entry in `src/client/services.ts`, and a new version of a service is one line in that entry.
 
 **Construction.** A service version is built the first time it is used, with its own generated client, and every group and call of it shares that client. Two clients from two `createClient` calls share nothing, so two tests can point at two servers.
+
+## Environments and the API key
+
+**The environment** is chosen in this order: the `env` option of `createClient`, then the `TEST_ENV` variable, then `dev`. An unknown value stops `createClient` with the valid ones and where the wrong one came from. `prod` is flagged `protected` in `config/environments.ts`, and `dev` and `local` are not. The flag is read by the protected-environment guard, which is the next ticket.
+
+**The base URL of a service** is chosen in this order, and the first one found wins:
+
+1. The `baseUrls` option of `createClient`.
+2. The variable `APITEST_<STAGE>_<SERVICE>_BASE_URL`, where `<SERVICE>` is the spec name in upper case with underscores. For Orders on `dev` it is `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
+3. `config/environments.ts`. `local` has the URLs of the [mocks](../mock/README.md). `dev` and `prod` have none, because no service API is kept up on either stage.
+
+The `dev` stage is recreated on every backend run and its URLs change each time, so the URL is read when a service is first used and is never kept between clients or runs. A service with no URL stops that call with the variable to set. A URL that is not `http` or `https` is refused, and the error names the variable and never prints the value. A trailing slash is removed.
+
+**The API key** is the `tests` key, sent in the `x-api-key` header, and only on a route that needs one. The generated client marks those routes in the spec, so `GET /v0/health` and `GET /v0/version` never carry it. It is read from `APITEST_<STAGE>_TESTS_API_KEY` when a route first needs it (for example `APITEST_DEV_TESTS_API_KEY`), so an open route works with no key set.
+
+- A missing or empty key stops the call before any request, with an `ApiTestError` that names the variable: `No API key for the tests caller on local. Set APITEST_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.`
+- The mocks answer 403 on a protected route with no key and accept any non-empty value, so `local` needs the variable set to anything.
+- The library reads `process.env` only. It does not load a `.env` file. Use `node --env-file=.env` or the test runner's own loading.
+- Only the key of the stage and the caller that were selected is read. The `services` key is never loaded, and `caller: 'services'` is refused. `caller: 'admin'` is refused until it is supported.
+
+**An auth provider** is a function from a context (`{ stage, caller, service }`) to the headers, so another scheme fits without a change to the library:
+
+```ts
+import { apiKeyAuth, createClient, noAuth } from 'spec-driven-test-client';
+
+createClient({ auth: noAuth }); // no credentials, on purpose
+createClient({ auth: apiKeyAuth('a-key', { header: 'x-other-key' }) }); // a static key, in another header
+createClient({ auth: async ({ stage }) => ({ authorization: `Bearer ${await tokenFor(stage)}` }) }); // any scheme
+```
+
+The provider runs for every request to a route that needs a key, so a provider that fetches a token has to cache it itself (built-in token caching comes after slice E). An error that is not a library error is wrapped as `The auth provider failed (<name>).`, without its message, because the message of a provider may hold what it was reading. The original is in `cause`.
+
+**The key never appears** in an error, a message or a failed assertion, and the library does not log request headers. A test checks the errors for the key value. The `cause` of a library error is the original error, which holds whatever the caller's own code put in it.
+
+## The default client
+
+`apitest` is the client for the common case, built from `TEST_ENV` and the `APITEST_*` variables:
+
+```ts
+import { apitest, expectStatus } from 'spec-driven-test-client';
+
+const response = await apitest.ordersService.v1.orders.getOrder({ orderId });
+```
+
+It is built when a service is first read, not when the package is imported, so a wrong `TEST_ENV` never breaks the import of `expectStatus`, and the error appears at the first call. Use `createClient` to choose the options.
 
 ## The call shape
 
@@ -64,7 +113,7 @@ The `0.1.0` package has the Orders service only:
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (a service with no base URL). Later, the protected-environment guard blocking a write throws one as well.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
 
 ## Types
 

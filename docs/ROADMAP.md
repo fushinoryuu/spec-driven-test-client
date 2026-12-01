@@ -77,7 +77,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 1. Reorganize the roadmap into slices (this document, ALP-31).
 2. Call normalization: the wrapper over the generated static methods, the `{ ok, status, headers, data }` response, and the `expectStatus` and `expectProblem` helpers (both also accept the pending call), tested with a fake `fetch`.
 3. The facade: an explicit registry, the version segment, mapped types and a type-level test. The Phase 2 box about custom plugins is settled here.
-4. Environment selection, the base URL override, the `tests` API key, correlation id and timeout.
+4. Environment selection, the base URL override, the `tests` API key, correlation id and timeout. It is built in two pull requests: environment and auth first, then the correlation id and timeouts.
 5. The protected-environment guard.
 6. The first Orders tests against the mocks (`getVersion`, `listProducts`, `createOrder` with an idempotency key, `getOrder`, a 404).
 7. Build and package: `dist/`, `exports`, declarations, a tarball check, and an install into an empty project in CI.
@@ -136,7 +136,11 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Done (ALP-33): the version segment, with its own request and response types for each version.
     - Left: the per-version spec version check (slice C).
 - [ ] Environment config and selection, fed by the backend's stage manifest (slice A: a static config and a base URL override; slice E: the manifest)
+    - Done (ALP-34): the stages with the `protected` flag, the selection order (`env` option, `TEST_ENV`, `dev`), the base URL variable `APITEST_<STAGE>_<SERVICE>_BASE_URL`, the static URLs of `local`, and clear errors.
+    - Left: the stage manifest (slice E).
 - [ ] Auth providers: static API key in `x-api-key` (the Storefront default), plus none, bearer, and custom function, with named caller types (`tests`, `admin`) (slice A: the static key and none, for the `tests` caller; slice D: the `admin` caller; after slice E: bearer and custom function)
+    - Done (ALP-34): the provider function, the static key (header name configurable), `noAuth`, the default `tests` key from `APITEST_<STAGE>_TESTS_API_KEY`, and a key sent only on routes that need one.
+    - Left: the `admin` caller (slice D), and the bearer provider and token caching (after slice E).
 - [ ] Warm-up hook for services with cold dependencies (an idle Aurora database) (slice B)
 - [ ] Feature flags: a pluggable read-only flag provider (static map, environment variable, LaunchDarkly), flags resolved once per run, and helpers that skip a test with a stated reason (decision record 0014) (slice D)
 - [ ] Stretch: automatic bearer token acquisition and refresh (OAuth2 client credentials) when no API key is configured, built and tested against a mock OAuth2 server first (after slice E, optional)

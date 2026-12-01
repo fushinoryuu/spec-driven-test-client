@@ -9,9 +9,13 @@
 //     group      the exported class of the generated module, with the first letter in lower case (`Orders` is `orders`)
 //     operation  the static method of the class, named by `operationId`
 
+import type { Stage } from '../../config/environments.ts';
+import { apiKeyFromVariables, type AuthProvider } from './auth.ts';
+import { checkCaller, normalizeBaseUrl, resolveBaseUrl, selectStage, type Caller, type Variables } from './config.ts';
 import { ApiTestError } from './errors.ts';
 import { callOperation, type ApiResponse, type GeneratedResult, type SuccessData } from './response.ts';
 import { services, type Services, type ServiceRegistry, type ServiceVersion } from './services.ts';
+import { applyTransport, type TransportClient } from './transport.ts';
 
 // What a generated static method looks like once the facade has applied the call shape (decision record 0010). The generated signature is
 // `(parameters, options?)`, `(parameters?, options?)` when every parameter is optional, or `(options?)` when the operation has none.
@@ -29,28 +33,77 @@ type Groups<TClasses> = { [K in keyof TClasses & string as TClasses[K] extends a
 export type Facade<TRegistry extends ServiceRegistry> = { [S in keyof TRegistry]: { [V in keyof TRegistry[S]]: TRegistry[S][V] extends ServiceVersion<infer TClasses> ? Groups<TClasses> : never } };
 
 export type FacadeOptions<TService extends string = string> = {
-    // The base URL of each service, without the version (`http://localhost:4011`). A service that is not listed fails when it is first used.
-    baseUrls: { [S in TService]?: string };
+    // The base URL of each service, without the version (`http://localhost:4011`). It wins over `resolveBaseUrl`.
+    baseUrls?: { [S in TService]?: string };
+    // Gives the base URL of a service that `baseUrls` does not list. It runs when the service is first used, and throws when there is none.
+    resolveBaseUrl?: (service: TService) => string;
     // Sent with every request to every service.
     headers?: Record<string, string>;
     // A custom `fetch`, for a proxy or for tests.
     fetch?: typeof globalThis.fetch;
+    // Runs once for each client the facade builds, to set up its transport.
+    prepareClient?: (service: TService, client: TransportClient) => void;
 };
 
 // The client of the published package: the registered services, each with its versions.
 export type ApiClient = Facade<Services>;
 
-export type CreateClientOptions = FacadeOptions<keyof Services & string>;
+export type CreateClientOptions = {
+    // The environment (`dev`, `prod` or `local`). Without it, the `TEST_ENV` variable, then `dev`.
+    env?: Stage;
+    // The base URL of each service, without the version (`http://127.0.0.1:4011`). It wins over the variable
+    // `APITEST_<STAGE>_<SERVICE>_BASE_URL` and over `config/environments.ts`.
+    baseUrls?: { [S in keyof Services & string]?: string };
+    // Sent with every request to every service.
+    headers?: Record<string, string>;
+    // A custom `fetch`, for a proxy or for tests.
+    fetch?: typeof globalThis.fetch;
+    // Gives the headers that authenticate a route that needs a key. The default sends the `tests` key from `APITEST_<STAGE>_TESTS_API_KEY`.
+    // Use `noAuth` to send nothing.
+    auth?: AuthProvider;
+    // Who the client calls as. Only `tests` is supported.
+    caller?: Caller;
+    // Where `TEST_ENV` and the other variables are read from. The default is `process.env`.
+    variables?: Variables;
+};
 
 // Creates the client for the registered services.
 //
-//     const client = createClient({ baseUrls: { ordersService: 'http://127.0.0.1:4011' } });
+//     const client = createClient({ env: 'local' });
 //     const response = await client.ordersService.v1.orders.getOrder({ orderId });
+//
+// The environment, the base URL of each service and the API key come from the options, the variables and `config/environments.ts`
+// (see `config.ts`). A problem with the environment, the caller or a base URL in the options stops here. A service with no base URL,
+// and a missing key, stop when the service or the route is first used.
 //
 // A service version is built on first use, with its own generated client, and shared by every call after that. Two clients made by two
 // calls of `createClient` share nothing.
-export function createClient(options: CreateClientOptions): ApiClient {
-    return createFacade(services, options);
+export function createClient(options: CreateClientOptions = {}): ApiClient {
+    const variables = options.variables ?? process.env;
+    const stage = selectStage(options.env, variables);
+    const caller = checkCaller(options.caller);
+    const auth = options.auth ?? apiKeyFromVariables(variables);
+    const baseUrls = checkBaseUrls(options.baseUrls);
+
+    return createFacade(services, {
+        baseUrls,
+        resolveBaseUrl: (service) => resolveBaseUrl(stage, service, variables),
+        headers: options.headers,
+        fetch: options.fetch,
+        prepareClient: (service, client) => applyTransport(client, { authenticate: () => auth({ stage, caller, service }) })
+    });
+}
+
+// A service that is not registered, or a URL that is not one, is a mistake that a JavaScript caller can make, so it is checked at run time.
+function checkBaseUrls(baseUrls: CreateClientOptions['baseUrls']): Record<string, string> | undefined {
+    if (baseUrls === undefined) return undefined;
+    const known = Object.keys(services);
+    const checked: Record<string, string> = {};
+    for (const [service, url] of Object.entries(baseUrls)) {
+        if (!known.includes(service)) throw new ApiTestError(`Unknown service "${service}" in baseUrls. The services are ${known.join(', ')}.`);
+        if (url !== undefined && url !== '') checked[service] = normalizeBaseUrl(url, `baseUrls.${service}`);
+    }
+    return checked;
 }
 
 // The same for any registry. The package uses it with its own registry, and the tests with a registry they build.
@@ -59,7 +112,7 @@ export function createFacade<TRegistry extends ServiceRegistry>(registry: TRegis
     for (const [service, versions] of Object.entries(registry)) {
         const serviceFacade = {};
         for (const [versionName, entry] of Object.entries(versions)) {
-            defineLazy(serviceFacade, versionName, () => buildVersion(service, versionName, entry, options));
+            defineLazy(serviceFacade, versionName, () => buildVersion(service, versionName, entry, options as FacadeOptions));
         }
         facade[service] = serviceFacade;
     }
@@ -68,12 +121,14 @@ export function createFacade<TRegistry extends ServiceRegistry>(registry: TRegis
 
 // Builds the groups of one version on its first access. The client is created here, once, and every group of the version shares it.
 function buildVersion(service: string, versionName: string, entry: ServiceVersion, options: FacadeOptions): object {
-    const baseUrl = (options.baseUrls as Record<string, string | undefined>)[service];
+    const listed = options.baseUrls?.[service];
+    const baseUrl = listed !== undefined && listed !== '' ? listed : options.resolveBaseUrl?.(service);
     if (baseUrl === undefined || baseUrl === '') {
         throw new ApiTestError(`No base URL for ${service}. Pass it as baseUrls.${service}, for example { baseUrls: { ${service}: 'http://localhost:4011' } }.`);
     }
 
     const client = entry.createClient({ baseUrl, ...(options.headers === undefined ? {} : { headers: { ...options.headers } }), ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
+    options.prepareClient?.(service, client);
 
     const version = {};
     for (const [className, cls] of Object.entries(entry.classes)) {

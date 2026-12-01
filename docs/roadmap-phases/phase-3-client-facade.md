@@ -66,7 +66,7 @@ The Storefront services give calls such as `apitest.customersService.v1.customer
 
 - **Inputs:** one request object per call. Path, query and header parameters and the body are named fields of that object, and the field names come from the generated request type. There are no positional parameters, so adding a parameter to an operation never shifts the meaning of existing arguments or breaks existing calls. An operation with no parameters takes no argument.
 - **Return value:** `{ ok, status, headers, data }`. The type is a union discriminated by `ok` (true for 2xx). On success `data` is the operation's success model. Otherwise `data` is the parsed error body (the shared error schema), or text or `unknown` when the body is not that shape, as with API Gateway's own responses. Reading a success field directly needs narrowing: check `ok`, or use `expectStatus`, which returns the typed body. `expect(response.status).toBe(200)` works on any response.
-- **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (a service with no base URL), or when the protected-environment guard blocks a write.
+- **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key), or when the protected-environment guard blocks a write.
 
 ```ts
 const found = await apitest.customersService.v1.customers.getCustomer({ customerId });
@@ -121,19 +121,25 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
 ### Environments
 
 - [ ] A config file maps `{ environment: { service: baseUrl } }` plus flags per environment (`protected`, `allowWrites`). `prod` is flagged `protected`. `dev` is not.
+    - Done (ALP-34): `config/environments.ts` has the URLs and `stageSettings` with `protected`. The names of the services in it come from the spec file names, and the registry maps its camel-case names to them.
+    - Left: `allowWrites`, which the guard adds (ALP-35).
 - [ ] Base URLs normally come from the backend's stage manifest (service names, base URLs per stage, secret names, deployed spec versions), loaded at startup. A checked-in static config is the fallback when the manifest is unavailable, which is the case until the backend publishes it (its Phase 5). The `dev` stage is recreated on every backend pull request run, so its URLs change each time: read the manifest at the start of every run and never cache URLs between runs.
-- [ ] Selection order: explicit `createClient({ env })` argument, then `TEST_ENV` environment variable, then a default (`dev`).
-- [ ] Base URLs can be overridden per service by environment variable for ad hoc targets (for example a local mock or a preview deployment).
-- [ ] Clear error when an environment or service is unknown, or not currently deployed (for example `dev` outside a backend pull request run), listing the valid options.
+- [x] Selection order: explicit `createClient({ env })` argument, then `TEST_ENV` environment variable, then a default (`dev`).
+- [x] Base URLs can be overridden per service by environment variable for ad hoc targets (for example a local mock or a preview deployment). The variable is `APITEST_<STAGE>_<SERVICE>_BASE_URL`, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
+- [x] Clear error when an environment or service is unknown, or not currently deployed (for example `dev` outside a backend pull request run), listing the valid options.
 
 ### Auth
 
-- [ ] An auth provider is a function `(context) => headers | Promise<headers>`, so any scheme fits.
+- [x] An auth provider is a function `(context) => headers | Promise<headers>`, so any scheme fits. The context is `{ stage, caller, service }`, and the provider runs only for a route that needs a key.
 - [ ] Built-ins: static API key (header name configurable, default `x-api-key`, which is what the Storefront backend uses), none, bearer token from an environment variable, and a custom async function (for fetching a token). Automatic bearer token acquisition and refresh is the stretch goal described below.
+    - Done (ALP-34): the static key and none. Any function is a provider already.
+    - Left: the bearer token from an environment variable (after slice E).
 - [ ] Token caching with expiry for the custom-function provider, so tests do not fetch a token per request. A static API key needs no caching.
 - [ ] Per-service and per-environment overrides.
 - [ ] **Named caller types.** The backend issues separate keys for `tests` and `admin` (and `services`, which tests should never use). Config maps a caller type to a secret per environment, with `tests` as the default. A test that needs admin behavior, such as advancing a shipment through the simulation endpoint, asks for an admin client explicitly, for example `apitest.as('admin').shippingService.v1.simulation.advanceShipment(...)`. An admin client is created only on request, so ordinary tests never hold admin credentials.
-- [ ] Secrets come from environment variables or the test runner's secret store, never from files in the repo. Keys are retrieved after deploy by the backend's key retrieval script and are never printed. Environment variables are named `APITEST_<ENV>_<CALLER>_API_KEY` with the environment and caller type in upper case, for example `APITEST_DEV_TESTS_API_KEY` and `APITEST_PROD_ADMIN_API_KEY` (`APITEST` follows the placeholder library name). A local untracked `.env` file may set them. The `services` caller type is not supported: the library never loads that key.
+    - Done (ALP-34): the `caller` option exists with `tests` only, and `services` and `admin` are refused with a clear error.
+    - Left: the `admin` caller and `as('admin')` (slice D).
+- [x] Secrets come from environment variables or the test runner's secret store, never from files in the repo. Keys are retrieved after deploy by the backend's key retrieval script and are never printed. Environment variables are named `APITEST_<ENV>_<CALLER>_API_KEY` with the environment and caller type in upper case, for example `APITEST_DEV_TESTS_API_KEY` and `APITEST_PROD_ADMIN_API_KEY` (`APITEST` follows the placeholder library name). A local untracked `.env` file may set them, and the library reads `process.env` only, so the runner loads the file. The `services` caller type is not supported: the library never loads that key.
 
 ### Stretch: bearer token acquisition and refresh
 
@@ -276,8 +282,10 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 ## Tasks
 
 - [x] Document the call shape (decision record 0010) in `docs/client-api.md`. The facade and config sections are added as they are built.
-- [ ] Implement config loading and environment selection.
+- [x] Implement config loading and environment selection.
 - [ ] Implement auth providers (static API key first), caller types, and token caching for custom providers.
+    - Done (ALP-34): the provider function, the static key, `noAuth` and the `tests` caller.
+    - Left: the `admin` caller (slice D), and token caching and the bearer provider (after slice E).
 - [ ] Implement the warm-up hook and the stage manifest loader.
 - [ ] Stretch: implement automatic bearer token acquisition and refresh (see the stretch section above).
 - [ ] Implement the transport wrapper with correlation id, logging, timeout, optional retry, and the guard.
@@ -285,11 +293,12 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Add the version segment (every Storefront service is versioned) and the per-version spec version check. Decision record 0013 is written in Phase 2.
     - Done (ALP-33): the version segment. Left: the per-version spec version check (slice C).
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
-- [ ] Export a ready-to-use default client for the common case.
+- [x] Export a ready-to-use default client for the common case. (`apitest`, built from `TEST_ENV` on first use.)
 - [ ] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
     - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
+    - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `apitest.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 
