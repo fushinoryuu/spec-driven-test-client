@@ -40,9 +40,9 @@ When the work for a ticket is built, give the maintainer, in this order:
 5. **The branch name** and a pull request title and description:
     - The title starts with the ticket key, then a colon and an imperative sentence (`ALP-14: Add spec-driven mocks of the Storefront services`).
     - The description follows `.github/pull_request_template.md` and starts with the link to the ticket.
-    - It lists everything the pull request changes, states its size, and says what is not in it.
+    - It lists everything the pull request changes and says what is not in it. It does not state the size of the change, and neither does a Jira ticket or comment.
     - The description ends with the line `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
-    - Update it when the branch changes, so the numbers and the list stay true.
+    - Update it when the branch changes, so the counts and the list stay true.
 
 A reviewer's findings are posted as a Jira comment on the ticket. The fixes go on the same branch as new commits, and the pull request description is updated for them.
 

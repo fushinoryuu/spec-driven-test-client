@@ -103,7 +103,7 @@ There is no formatter step: generated code is excluded from lint and format ([00
 - [x] Generate all the Storefront specs (a `v0` and a `v1` for customers, orders and shipping) and confirm that adding a service or a version requires only dropping its spec into `specs/` and rerunning `generate`. Name spec files `<service>-service-v<N>.yaml` (for example `orders-service-v1.yaml`). The file name gives the facade name (`ordersService`) and the version segment (`v1`).
 - [x] Check that the specs do not collide on model or class names. All of them share an error schema (`Problem`), every service has an `operations` tag, and the three `v0` specs have the same operationIds. Each spec is generated into its own folder, which avoids every clash and which the facade can import from. Recorded in [0011](../decisions/0011-naming-across-services.md).
 - [x] Write the API version rules in [0013](../decisions/0013-api-versions.md): a spec file `<service>-service-v<N>.yaml` is version `v<N>` of the service, generated into its own folder. `v0` is the reserved operational spec, and nothing is special-cased for it. The version comes from the file suffix, never from `info.version`. A file with no suffix is a service without versions (fixtures only). An API version is not the spec's `info.version` and not the package version.
-- [x] Prove the rules with fixture specs under `tests/fixtures/specs/` (a small `widgets` service with `v0`, `v1` and `v2`) before the Storefront has a `v2`. Phase 3 adds the version segment to the facade.
+- [x] Prove the rules with fixture specs under `tests/fixtures/specs/` (a small `widgets` service with `v0`, `v1` and `v2`) before the Storefront has a `v2`. The facade adds the version segment (ALP-33).
 
 ### 6. Pipeline tests
 
@@ -126,11 +126,11 @@ hey-api has plugins and no templates. The default decision for this project is *
 4. **The spec** (in the backend project): names, tags, `operationId` values and schema shapes are often better fixed at the source.
 5. **A custom plugin**, only when the change must apply inside every generated file or class and none of the above can do it.
 
-Do not use a plugin for things the facade can do, for one-off tweaks, or as a substitute for post-processing. The facade ticket of slice A settles whether any is needed: if the facade and the transport hooks cover everything, the three boxes below are closed as "not needed". If one is ever justified:
+Do not use a plugin for things the facade can do, for one-off tweaks, or as a substitute for post-processing. The facade ticket of slice A (ALP-33) settled it: the facade and the transport hooks cover everything, so none is needed and the three boxes below are closed as "not needed" (see [0008](../decisions/0008-custom-generator-templates.md)). If one is ever justified:
 
-- [ ] Record in 0008 what was tried at steps 1 to 4 and why it was not enough.
-- [ ] Keep it small, with a comment saying what it changes, why, and which generator version it was written for.
-- [ ] Add a pipeline test that asserts the behavior it creates. The drift check covers the rest.
+- [x] ~~Record in 0008 what was tried at steps 1 to 4 and why it was not enough.~~ Not needed: the facade and the transport hooks cover everything (ALP-33)
+- [x] ~~Keep it small, with a comment saying what it changes, why, and which generator version it was written for.~~ Not needed: there is no plugin
+- [x] ~~Add a pipeline test that asserts the behavior it creates. The drift check covers the rest.~~ Not needed: there is no plugin
 
 **Upgrade procedure** (written out step by step in [docs/generation-pipeline.md](../generation-pipeline.md#upgrading-the-generator)): change the pinned version in `package.json`, rerun `generate`, and review the generated diff in its own pull request. A new generator version changes the output, and at 0.x it can change its configuration too, so Dependabot does not propose minor updates.
 
