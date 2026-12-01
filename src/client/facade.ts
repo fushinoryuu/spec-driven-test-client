@@ -54,18 +54,18 @@ export type CreateClientOptions = {
     // The environment (`dev`, `prod` or `local`). Without it, the `TEST_ENV` variable, then `dev`.
     env?: Stage;
     // The base URL of each service, without the version (`http://127.0.0.1:4011`). It wins over the variable
-    // `APITEST_<STAGE>_<SERVICE>_BASE_URL` and over `config/environments.ts`.
+    // `TESTCLIENT_<STAGE>_<SERVICE>_BASE_URL` and over `config/environments.ts`.
     baseUrls?: { [S in keyof Services & string]?: string };
     // Sent with every request to every service.
     headers?: Record<string, string>;
     // A custom `fetch`, for a proxy or for tests.
     fetch?: typeof globalThis.fetch;
-    // Gives the headers that authenticate a route that needs a key. The default sends the `tests` key from `APITEST_<STAGE>_TESTS_API_KEY`.
+    // Gives the headers that authenticate a route that needs a key. The default sends the `tests` key from `TESTCLIENT_<STAGE>_TESTS_API_KEY`.
     // Use `noAuth` to send nothing.
     auth?: AuthProvider;
     // Who the client calls as. Only `tests` is supported.
     caller?: Caller;
-    // Half of the unlock for writes to a protected environment (`prod`). The other half is `APITEST_ALLOW_PROTECTED_WRITES=1`. Both are needed.
+    // Half of the unlock for writes to a protected environment (`prod`). The other half is `TESTCLIENT_ALLOW_PROTECTED_WRITES=1`. Both are needed.
     allowProtectedWrites?: boolean;
     // How long a request may take, in milliseconds. The default is 30 seconds. A call can set its own as `{ timeoutMs }` after the request.
     timeoutMs?: number;

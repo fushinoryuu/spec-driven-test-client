@@ -1,7 +1,7 @@
 // Which environment a client talks to, and where the base URL of each service comes from.
 //
 // The stage is chosen in this order: the `env` option of `createClient`, then the `TEST_ENV` variable, then `dev`. A base URL is chosen
-// in this order: the `baseUrls` option, then the variable `APITEST_<STAGE>_<SERVICE>_BASE_URL`, then `config/environments.ts`. The
+// in this order: the `baseUrls` option, then the variable `TESTCLIENT_<STAGE>_<SERVICE>_BASE_URL`, then `config/environments.ts`. The
 // variable exists because the `dev` stage is recreated on every backend run and its URLs change each time, so a URL is never cached
 // between runs and is read when the service is first used.
 //
@@ -39,14 +39,14 @@ export function checkCaller(caller: string | undefined): Caller {
     throw new ApiTestError(`The "${caller}" caller is not supported yet. The only caller is "tests".`);
 }
 
-// The variable that holds the API key of a caller on a stage, for example `APITEST_DEV_TESTS_API_KEY`.
+// The variable that holds the API key of a caller on a stage, for example `TESTCLIENT_DEV_TESTS_API_KEY`.
 export function apiKeyVariable(stage: Stage, caller: Caller): string {
-    return `APITEST_${stage.toUpperCase()}_${caller.toUpperCase()}_API_KEY`;
+    return `TESTCLIENT_${stage.toUpperCase()}_${caller.toUpperCase()}_API_KEY`;
 }
 
-// The variable that overrides the base URL of a service on a stage, for example `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
+// The variable that overrides the base URL of a service on a stage, for example `TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL`.
 export function baseUrlVariable(stage: Stage, service: string): string {
-    return `APITEST_${stage.toUpperCase()}_${specName(service).toUpperCase().replaceAll('-', '_')}_BASE_URL`;
+    return `TESTCLIENT_${stage.toUpperCase()}_${specName(service).toUpperCase().replaceAll('-', '_')}_BASE_URL`;
 }
 
 // The registry name of a service (`ordersService`) and its name in `config/environments.ts` (`orders-service`) both come from the spec

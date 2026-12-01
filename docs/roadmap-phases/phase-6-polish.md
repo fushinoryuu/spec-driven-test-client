@@ -29,11 +29,11 @@ All of this phase comes after slice E (see [Slices in the roadmap](../ROADMAP.md
 - [ ] A one-paragraph summary: what the library is and the problem it solves (hand-written clients for many services drift and cost time).
 - [ ] The target experience snippet from the roadmap, right at the top.
 - [ ] A diagram of the pipeline: specs, validate, generate, facade, tests, publish.
-- [ ] Quick start: prerequisites (Node, Java or Docker), install, generate, run the example suites against the stub service and the Storefront-shaped examples against the mocks.
+- [ ] Quick start: prerequisites (Node, at the version in `.nvmrc`), install, generate, run the example suites against the stub service and the Storefront-shaped examples against the mocks.
 - [ ] "Add a service" and "Update a spec" in a few lines each, linking to the runbook.
 - [ ] Configuration reference: environments, auth (API keys, and bearer tokens if the stretch goal is built), protected environments, logging.
 - [ ] Testing section: unit tests, the example suites, and how a consuming project sets up `smoke` versus `full`.
-- [ ] Design notes: why generated clients, why a facade, why commit generated code, why a protected-environment guard, and why there are no custom generator templates (or which overrides exist and why). Also how several API versions of one service and feature flags are handled, with a short example of each from the fixtures.
+- [ ] Design notes: why generated clients, why a facade, why commit generated code, why a protected-environment guard, and why there is no custom generator plugin (or which one exists and why). Also how several API versions of one service and feature flags are handled, with a short example of each from the fixtures.
 - [ ] Badges for CI and package version.
 
 ### 2. Demo
@@ -64,7 +64,7 @@ An honest limitations page builds credibility.
 
 - [ ] What the library does not do (non-REST protocols, specs with unsupported features, response validation beyond what is implemented).
 - [ ] Known generator quirks encountered and how they were handled.
-- [ ] Generator upgrades change generated code, and any template overrides add work to every upgrade. Say how upgrades are handled (Phase 5).
+- [ ] Generator upgrades change generated code, and a custom plugin, if one is ever added, adds work to every upgrade. Say how upgrades are handled (Phase 5).
 - [ ] What would change at larger scale (many services, spec registry, parallel test sharding, per-team config).
 
 ### 5. Repo hygiene

@@ -59,11 +59,11 @@ Every service has an operational `v0` spec and a business `v1` spec. The facade 
 Example calls (operation names come from the specs, so treat these as indicative):
 
 ```ts
-await apitest.customersService.v1.customers.createCustomer({ ... });
-await apitest.ordersService.v1.orders.createOrder({ ... });
-await apitest.shippingService.v1.shipments.getShipment({ ... });
-await apitest.ordersService.v0.operations.getVersion();
-await apitest.customersService.v0.operations.getReadiness();
+await testclient.customersService.v1.customers.createCustomer({ ... });
+await testclient.ordersService.v1.orders.createOrder({ ... });
+await testclient.shippingService.v1.shipments.getShipment({ ... });
+await testclient.ordersService.v0.operations.getVersion();
+await testclient.customersService.v0.operations.getReadiness();
 ```
 
 The `operations` group holds the health and version routes and, on customers, the readiness operation. The operationIds `getHealth`, `getVersion` and `getReadiness` are confirmed by the backend and checked against the real drafts in the spec review below. Every call returns `{ ok, status, headers, data }` (Phase 3). `listProducts` is a `/v1` route.
@@ -113,7 +113,7 @@ The source is a local checkout of the backend, cloned beside this repository (de
 - [x] For each service that has a spec in `specs/`, call `GET /v0/health` and `GET /v0/version`. Compare every entry of `specVersions` with the `info.version` of the spec whose file suffix matches the key, and fail on a prefix that the service serves but the library has no spec for, or the other way round. Check that the reported stage matches the selected environment. Both routes are open and never touch the database.
 - [x] With `--warmup` (off by default), call the `getReadiness` operation of the services that have one (customers) with a long timeout and report how long it took. This route needs a key and touches the database, so it wakes a paused Aurora cluster, which typically takes about 15 seconds and 30 seconds or more after a long pause. While the database resumes the route can return 503 with a retry hint, or the API gateway can time out first, so the warm-up retries on 503 and 504 within an overall time budget (see Phase 3, Warm-up). Never run it on a schedule, because that keeps the cluster awake.
 - [x] Print a table (service, health, each version's deployed and expected spec version, stage, and the readiness time when `--warmup` is used) and exit non-zero on any failure.
-- [x] Never print key values. The `tests` key is read from `APITEST_<STAGE>_TESTS_API_KEY` (the Phase 3 naming) and sent only to the readiness route.
+- [x] Never print key values. The `tests` key is read from `TESTCLIENT_<STAGE>_TESTS_API_KEY` (the Phase 3 naming) and sent only to the readiness route.
 - [x] The library tests the script with a fake `fetch` and fixture specs (`tests/fixtures/specs/widgets-service-v0.yaml`, `-v1` and `-v2`). Running it against a deployed stage is done by hand, or by the backend's tests, when a service is deployed to a stage.
 
 ### 5. API keys and the flag token

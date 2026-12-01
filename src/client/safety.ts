@@ -6,17 +6,17 @@
 //
 // A write is allowed on purpose only when both are set, so neither a stray variable in a CI job nor one line in a test can do it alone:
 //
-//     the variable    APITEST_ALLOW_PROTECTED_WRITES=1
+//     the variable    TESTCLIENT_ALLOW_PROTECTED_WRITES=1
 //     the option      createClient({ env: 'prod', allowProtectedWrites: true })
 //
-// The default client, `apitest`, has no options, so it can never write to a protected stage. The guard decides by the stage. It does not
+// The default client, `testclient`, has no options, so it can never write to a protected stage. The guard decides by the stage. It does not
 // look at the base URL, so a base URL of `prod` given to another stage is not recognized.
 
 import type { Stage } from '../../config/environments.ts';
 import { isProtected, type Variables } from './config.ts';
 import { ApiTestError } from './errors.ts';
 
-export const ALLOW_PROTECTED_WRITES_VARIABLE = 'APITEST_ALLOW_PROTECTED_WRITES';
+export const ALLOW_PROTECTED_WRITES_VARIABLE = 'TESTCLIENT_ALLOW_PROTECTED_WRITES';
 
 // The methods that do not change anything. Every other method, including one this list does not know, is a write.
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];

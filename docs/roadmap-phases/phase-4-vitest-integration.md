@@ -45,10 +45,11 @@ This document is the detailed task list. The work is built in slices that follow
 ### 1. Vitest configuration
 
 - [ ] Separate the library's own unit tests from the example suites using vitest projects (or separate config files), so `npm test` is fast and offline and `npm run test:examples` runs the suites against the stub service, also offline.
+    - Done (slice A, ALP-36): the `include` of `vitest.config.ts` also lists `tests/examples/`, so `npm test` runs the Storefront examples. The split into projects and `npm run test:examples` wait for the stub service.
 - [ ] Sensible defaults for suites that call a service: a longer test timeout, retries at the runner level only when explicitly enabled, and sequential execution within a file.
 - [ ] Reporters: the default reporter locally, plus JUnit or JSON output in CI for test result tooling.
 - [ ] Document the project layout a consuming project should use, and show it working in the example consumer (Phase 5):
-    - `smoke`: read-only checks that never touch the Aurora database, safe for any environment including protected ones. They call the operational routes (`apitest.ordersService.v0.operations.getVersion`, `getHealth`) and database-free routes that need the `tests` key, such as `listProducts`. They skip the Aurora warm-up, so a scheduled run never wakes the cluster.
+    - `smoke`: read-only checks that never touch the Aurora database, safe for any environment including protected ones. They call the operational routes (`testclient.ordersService.v0.operations.getVersion`, `getHealth`) and database-free routes that need the `tests` key, such as `listProducts`. They skip the Aurora warm-up, so a scheduled run never wakes the cluster.
     - `full`: lifecycle and negative tests that write data, for non-protected environments only (in practice `dev` during a backend pull request run), unless the explicit unlock from Phase 3 is set.
 - [ ] Environment selection documented in one place: `TEST_ENV=dev` for the full suites while a dev stack is deployed, and `TEST_ENV=prod` with the `smoke` project for the smoke checks against `prod`.
 
@@ -60,7 +61,7 @@ This document is the detailed task list. The work is built in slices that follow
 - [ ] Verify each target service is reachable and run the per-version check from Phase 3: compare every entry of `specVersions` from `GET /v0/version` with the `info.version` of the spec whose file suffix matches the key. A mismatch warns clearly (this catches "tests ran against a stale environment"). The stage manifest lists the expected spec versions per service. Also check that the reported `stage` matches the selected environment.
 - [ ] Resolve the feature flags the tests name (Phase 3) once, cache them for the run, and print them with the target environment. An unknown flag fails here, before any test starts.
 - [ ] For the `full` project only, run each service's warm-up hook before any test starts, notably customers, whose Aurora database may be paused, with a generous timeout. Report how long it took. Skip warm-up for `smoke`. Reuse the stage readiness check's `--warmup` mode from Phase 1.
-- [ ] Refuse to run the `full` project against a protected environment unless the explicit opt-in from Phase 3 is set. The opt-in is the variable `APITEST_ALLOW_PROTECTED_WRITES=1` and the client option `allowProtectedWrites` (ALP-35), and global setup can check only the variable.
+- [ ] Refuse to run the `full` project against a protected environment unless the explicit opt-in from Phase 3 is set. The opt-in is the variable `TESTCLIENT_ALLOW_PROTECTED_WRITES=1` and the client option `allowProtectedWrites` (ALP-35), and global setup can check only the variable.
 
 ### 3. Fixtures
 
@@ -100,7 +101,9 @@ The example suites run against a stub service defined in this repository: a smal
 - [ ] **Warm-up:** the stub answers the first call with 503 and a `Retry-After` header, and the warm-up hook turns that into a slow start and not a failure.
 - [ ] **API versions:** call the same operation through `v1` and `v2` side by side, assert each version's own response shape, and show that a field that exists only in `v2` is a type error on `v1`.
 - [ ] **Feature flags:** run a suite with the flag on and with the flag off, using the static provider. Assert the documented response in each state (success when on, 404 `Problem` when off), skip tests with `flags.require` when the state does not match, and check that the run summary lists the skipped tests. A unit test covers the LaunchDarkly provider against a fake `fetch`.
-- [ ] **Storefront-shaped read-only examples:** a few tests that call the Storefront operations that need no state (`getVersion`, `getHealth`, `listProducts`) against the spec-driven mocks from Phase 1. They run offline in CI, show the real call shapes (`apitest.ordersService.v1.products.listProducts`), and are what the compile-time proof below runs against.
+- [ ] **Storefront-shaped read-only examples:** a few tests that call the Storefront operations that need no state (`getVersion`, `getHealth`, `listProducts`) against the spec-driven mocks from Phase 1. They run offline in CI, show the real call shapes (`testclient.ordersService.v1.products.listProducts`), and are what the compile-time proof below runs against.
+    - Done (slice A, ALP-36): `tests/examples/storefront/orders.test.ts` runs `getVersion`, `listProducts`, `createOrder` (with a repeated idempotency key), `getOrder`, a 404 and a 403 against the Orders mock, in memory. `npm test` runs it. The same file is written to run against a deployed `dev` stage (the steps are under "Running the Storefront examples" in `docs/client-api.md`). It was run against a mock on a port set up as `dev`, and not against a deployed stage.
+    - Left: `getHealth`, the examples for customers (slice B) and shipping (slice C), a run against a deployed `dev` stage, and the compile-time proof of task 7 that runs against them.
 - [ ] Stretch: **Token refresh.** Against the mock OAuth2 server and a stub API, set a short token lifetime, make calls across the expiry, and assert that every call succeeds and that only the expected number of token requests were made.
 - [ ] Each suite carries a comment explaining which library feature it demonstrates.
 

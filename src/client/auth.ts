@@ -35,7 +35,7 @@ export function apiKeyAuth(key: string | ((context: AuthContext) => string), opt
     };
 }
 
-// The default: the key of the caller on the stage, read from `APITEST_<STAGE>_<CALLER>_API_KEY` when a route needs it.
+// The default: the key of the caller on the stage, read from `TESTCLIENT_<STAGE>_<CALLER>_API_KEY` when a route needs it.
 export function apiKeyFromVariables(variables: Variables): AuthProvider {
     return apiKeyAuth((context) => {
         const variable = apiKeyVariable(context.stage, context.caller);

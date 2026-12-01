@@ -6,16 +6,16 @@ This document is the detailed task list. The work is built in slices that follow
 
 ## Slices
 
-| Part of this plan                  | Slice                                                                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Spec copy                       | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
-| 2. Spec diff and breaking changes  | After E                                                                                                                                    |
-| 3. Versioning and changelog        | After E. The `0.x` versions before it are bumped by hand                                                                                   |
-| 4. CI                              | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
-| 5. Release workflow                | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
-| 6. Example consumer                | E                                                                                                                                          |
-| 7. Rehearse the demo               | After E                                                                                                                                    |
-| 8. Generator and template upgrades | After E                                                                                                                                    |
+| Part of this plan                 | Slice                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Spec copy                      | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
+| 2. Spec diff and breaking changes | After E                                                                                                                                    |
+| 3. Versioning and changelog       | After E. The `0.x` versions before it are bumped by hand                                                                                   |
+| 4. CI                             | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
+| 5. Release workflow               | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
+| 6. Example consumer               | E                                                                                                                                          |
+| 7. Rehearse the demo              | After E                                                                                                                                    |
+| 8. Generator upgrades             | After E                                                                                                                                    |
 
 ## Goals
 
@@ -72,11 +72,11 @@ This document is the detailed task list. The work is built in slices that follow
 - [ ] Decide how the package version relates to spec versions (for example, independent semver with the spec versions listed in the changelog). Record the decision in decision record 0012.
 - [ ] `next-version` proposes the bump and a human confirms it in the PR.
 - [ ] Changelog entry per release listing added, removed, and changed operations per service, and the spec version each came from.
-- [ ] A change to the generator version, its options, or a template override changes generated code with no spec change. Classify that release by its effect on the generated public types (a removed or retyped export is breaking, an addition is minor, no type change is a patch) and list it in the changelog as a tooling change, separate from spec changes.
+- [ ] A change to the generator version or its options changes generated code with no spec change. Classify that release by its effect on the generated public types (a removed or retyped export is breaking, an addition is minor, no type change is a patch) and list it in the changelog as a tooling change, separate from spec changes.
 
 ### 4. CI
 
-- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` already runs there (ALP-24), with no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. Set up Java (or use Docker) and cache the generator jar.
+- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` already runs there (ALP-24), with no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. The generator is an npm package, so there is no Java or Docker to set up.
 - [ ] **Spec PR job:** runs the diff, comments the result, and fails if a breaking change is not accompanied by a major version bump.
 - [ ] **Examples:** `ci.yml` also runs the example suites against the stub service (`npm run test:examples`), which needs no cloud and no secrets. The scheduled `smoke` run against `prod` and the `full` run against `dev` are jobs of the backend project, which installs this package. `docs/backend-setup.md` gives it a recipe: the vitest projects from Phase 4; the secrets each job needs (the `prod` `tests` key for the scheduled smoke job, the `admin` key stored separately and used only by `full` jobs that need it, the read-only LaunchDarkly token, and never the `services` key); an allowance for the Aurora warm-up in the timeout of `full` jobs; and uploading JUnit or JSON results. Stretch: if a real identity provider is used, its client secrets are stored the same way, one per caller type.
 - [ ] Never run write tests against a protected environment in CI.
@@ -94,7 +94,7 @@ The build, the registry choice (decision record 0006), the first release workflo
 
 ### 6. Example consumer
 
-- [ ] `examples/consumer/` is a separate small project that installs the built package (from the tarball in CI, from the registry after release) and runs a few tests. It is also the template for the backend project: it shows the `smoke` and `full` vitest projects, the global setup, a flag-gated test, and Storefront-shaped read-only tests that run against the spec-driven mocks.
+- [ ] `examples/consumer/` is a separate small project that installs the built package (from the tarball in CI, from the registry after release) and runs a few tests. It is also the template for the backend project: it shows the `smoke` and `full` vitest projects, the global setup, a flag-gated test, and Storefront-shaped read-only tests that run against the spec-driven mocks. It starts the mocks with `startMocks()` from `mock/server.ts`, with `basePort: 0` so that every run gets free ports.
 - [ ] CI builds the package, installs it into the consumer, and runs the consumer's tests. This catches packaging mistakes such as missing exports or declaration files.
 
 ### 7. Rehearse the demo
@@ -108,14 +108,14 @@ Script the full story using the planned spec changes from Phase 1, and run it en
 - [ ] Keep the order explicit: the backend deploys a change to `dev` first, then the library copies the specs. The version check in global setup (Phase 4) flags a mismatch if the order is wrong.
 - [ ] Record timings and the hand-written line count for each step. These become the measured claims in Phase 6.
 
-### 8. Generator and template upgrades
+### 8. Generator upgrades
 
-Spec changes are not the only reason generated code changes. Bumping the pinned generator version, changing generator options, or editing a template override (Phase 2) all change the output with no spec change, so they get their own workflow.
+Spec changes are not the only reason generated code changes. Bumping the pinned generator version or changing the generator options (`openapi-ts.config.mjs` and `scripts/generate.ts`) changes the output with no spec change, so it gets its own workflow.
 
-- [ ] Use a separate pull request for generator and template changes, never mixed with a spec copy.
-- [ ] Bump the pinned version in `openapitools.json`. If template overrides exist, follow the Phase 2 upgrade procedure: export the default templates for the old and new versions, diff them, and merge the relevant changes into each override.
+- [ ] Use a separate pull request for a generator change, never mixed with a spec copy. Dependabot already keeps the generator out of its weekly group and ignores its minor updates (ALP-24).
+- [ ] Bump the exact version of `@hey-api/openapi-ts` in `package.json` and read its release notes for options that moved, because at `0.x` a minor update can break the configuration (decision record 0002). There are no template overrides. If a custom plugin ever exists (decision record 0008), check it against the new version too.
 - [ ] Regenerate, then review the generated diff, run typecheck, the unit tests and the example suites, and the compile-time safety test from Phase 4.
-- [ ] CI treats changes under `openapitools.json` and `templates/` as triggers for the drift check and the full test run, and labels the pull request as a tooling change.
+- [ ] CI treats a change to the pinned version, to `openapi-ts.config.mjs` or to `scripts/generate.ts` as a trigger for the drift check and the full test run, and labels the pull request as a tooling change. The drift check already runs on every pull request (ALP-24).
 - [ ] Release it using the versioning rule above, with a "tooling change" changelog entry.
 
 ## Acceptance criteria
@@ -123,7 +123,7 @@ Spec changes are not the only reason generated code changes. Bumping the pinned 
 - A non-breaking spec change reaches a published package with a short, scripted sequence of commands and no hand edits to generated code.
 - A breaking spec change is detected, flagged on the PR, and forces a major version. Adding an API version spec is a minor change and removing one is a major change.
 - `generate:check` fails CI when generated code is stale.
-- A generator version bump or template change arrives as its own pull request with a reviewable generated diff, and passes the same checks as a spec change.
+- A generator version bump or options change arrives as its own pull request with a reviewable generated diff, and passes the same checks as a spec change.
 - The example consumer passes against the packed or published package, and `docs/backend-setup.md` is enough for the backend project to set up its own suites.
 - The demo script has been run end to end and the timings recorded.
 

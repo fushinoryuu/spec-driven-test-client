@@ -27,10 +27,10 @@ Option 3.
 - **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key), or when the protected-environment guard blocks a write. That error carries the request summary and correlation id, and has no status.
 
 ```ts
-const found = await apitest.customersService.v1.customers.getCustomer({ customerId });
+const found = await testclient.customersService.v1.customers.getCustomer({ customerId });
 const customer = expectStatus(200, found); // typed body
 
-const missing = await apitest.customersService.v1.customers.getCustomer({ customerId: 'unknown' });
+const missing = await testclient.customersService.v1.customers.getCustomer({ customerId: 'unknown' });
 expect(missing.status).toBe(404);
 ```
 

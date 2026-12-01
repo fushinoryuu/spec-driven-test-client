@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ApiTestError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse, type CallSettings } from '../../../src/client/index.ts';
 import { createFacade } from '../../../src/client/facade.ts';
 import { services, version, type ServiceVersion } from '../../../src/client/services.ts';
@@ -11,6 +11,17 @@ import type { GetVersionResponse } from '../../../src/generated/orders-service-v
 // These tests use the real generated Orders clients with a fake `fetch`, so nothing touches the network.
 
 const BASE_URL = 'http://orders.test';
+
+// Most clients here are built with no `variables`, so they read the shell. This sets what they depend on, so a TEST_ENV or a base URL that is
+// exported in the shell never changes these tests. An empty base URL counts as not set.
+beforeEach(() => {
+    vi.stubEnv('TEST_ENV', 'dev');
+    vi.stubEnv('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL', '');
+});
+
+afterEach(() => {
+    vi.unstubAllEnvs();
+});
 
 const ORDER: Order = {
     orderId: 'o-1',
@@ -50,7 +61,8 @@ describe('the types of the client', () => {
     const noRequest = (async () => {
         throw new Error('A type test sent a request.');
     }) as unknown as Fetch;
-    const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch: noRequest });
+    // Built while the file loads, before any hook runs, so it takes its variables from the options and not from the shell.
+    const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, variables: {}, fetch: noRequest });
 
     it('offers the services, the versions, the groups and the operations of the registry, and nothing else', () => {
         expectTypeOf<keyof ApiClient>().toEqualTypeOf<'ordersService'>();
