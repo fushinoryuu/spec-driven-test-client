@@ -2,7 +2,7 @@
 
 Generates typed clients for backend services from their OpenAPI specs, so integration tests can call `testclient.service.version.group.operation(request)` and get autocomplete and compile-time checks. The workflow is: change the spec, regenerate, publish.
 
-The package is published on npm. `0.1.0` has the Orders service, and the other services are added slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
+The package is published on npm. The first version has the Orders service, and the other services are added slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
 
 ## Install
 

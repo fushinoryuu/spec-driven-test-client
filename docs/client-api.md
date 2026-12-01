@@ -27,7 +27,7 @@ await client.ordersService.v0.operations.getVersion(); // an operation with no p
 | `group`     | the OpenAPI tag, the exported class of the generated module, with the first letter in lower case      | `orders`, `products`      |
 | `operation` | the `operationId`, the static method of that class                                                    | `createOrder`, `getOrder` |
 
-The `0.1.0` package has the Orders service only:
+The `0.1.x` package has the Orders service only:
 
 | Version | Group        | Operations                                             |
 | ------- | ------------ | ------------------------------------------------------ |

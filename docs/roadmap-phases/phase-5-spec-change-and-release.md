@@ -10,7 +10,7 @@ This document is the detailed task list. The work is built in slices that follow
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. Spec copy                      | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
 | 2. Spec diff and breaking changes | After E                                                                                                                                    |
-| 3. Versioning and changelog       | After E. The `0.x` versions before it are bumped by hand                                                                                   |
+| 3. Versioning and changelog       | After E. Until then, a person sets the major and the minor of the `0.x` versions and the release workflow sets the patch to its run number |
 | 4. CI                             | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
 | 5. Release workflow               | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
 | 6. Example consumer               | E                                                                                                                                          |
@@ -68,7 +68,7 @@ This document is the detailed task list. The work is built in slices that follow
 
 ### 3. Versioning and changelog
 
-- [ ] Semantic versioning for the package, driven by the diff: any breaking change means major, an added operation or field means minor, anything else means patch. Versions published since Phase 3 are `0.x` and were bumped by hand. Decide here how the automated rules take over from them and when the package becomes 1.0.0, and record it in decision record 0012.
+- [ ] Semantic versioning for the package, driven by the diff: any breaking change means major, an added operation or field means minor, anything else means patch. Versions published since Phase 3 are `0.x`, with the major and minor set by hand and the run number of the release workflow as the patch. Decide here how the automated rules take over from them and when the package becomes 1.0.0, and record it in decision record 0012.
 - [ ] Decide how the package version relates to spec versions (for example, independent semver with the spec versions listed in the changelog). Record the decision in decision record 0012.
 - [ ] `next-version` proposes the bump and a human confirms it in the PR.
 - [ ] Changelog entry per release listing added, removed, and changed operations per service, and the spec version each came from.
@@ -88,8 +88,8 @@ This document is the detailed task list. The work is built in slices that follow
 The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in slice A (Phase 3 tasks). This task finishes the release path.
 
 - [ ] Check that `npm run check:package` (ALP-37) still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
-- [ ] Release workflow (`release.yml` exists since ALP-38: a `v<version>` tag on `main` publishes the version set by hand in `package.json`, after the same checks as CI and the tarball check): on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
-- [ ] The release fails when the tag, `package.json` and the changelog entry disagree.
+- [ ] Release workflow (`release.yml` exists since ALP-38: started by hand on `main`, it publishes after the same checks as CI and the tarball check, with the major and minor set by hand in `package.json` and the run number as the patch, and then tags the commit): on merge to main (or a tag), use the version proposed by `next-version` instead of the hand-set major and minor and the run number, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
+- [ ] The release fails when the version, its tag and the changelog entry disagree.
 - [ ] The step-by-step release instructions in `docs/publishing.md` (from Phase 3) are updated for the automated flow.
 
 ### 6. Example consumer

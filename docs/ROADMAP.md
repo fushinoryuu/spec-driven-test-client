@@ -65,7 +65,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 
 | Slice   | Backend counterpart           | Ends with                                                                                                                                                                                                                           | Published             | Tasks it takes                                                                                                                                                                                                                                                                                                                                               |
 | ------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A       | Orders skeleton               | `testclient.ordersService.v1.orders.createOrder` and `getOrder`, and `v0.operations.getVersion`, work from an installed package, against the mocks and against a hand-deployed `dev` stage. The backend's first e2e test can use it | `0.1.0`, Orders only  | Phase 3: the call shape with `expectStatus` and `expectProblem`, the facade with the version segment, environment config and a base URL override, the static API key of the `tests` caller, correlation id and timeout, the protected-environment guard, build, release workflow and the first publish. Phase 4: the first Orders examples against the mocks |
+| A       | Orders skeleton               | `testclient.ordersService.v1.orders.createOrder` and `getOrder`, and `v0.operations.getVersion`, work from an installed package, against the mocks and against a hand-deployed `dev` stage. The backend's first e2e test can use it | `0.1.x`, Orders only  | Phase 3: the call shape with `expectStatus` and `expectProblem`, the facade with the version segment, environment config and a base URL override, the static API key of the `tests` caller, correlation id and timeout, the protected-environment guard, build, release workflow and the first publish. Phase 4: the first Orders examples against the mocks |
 | B       | Customers on Aurora           | The customers service is in the package, and a test can handle the first call after a database pause                                                                                                                                | Next `0.x`            | Phase 3: the warm-up hook, 503 and 504 handling, per-service timeouts, the response header helper (`Retry-After`, `Location`)                                                                                                                                                                                                                                |
 | C       | Order events and shipments    | A test can place an order and wait for its shipment, with the helpers a test author needs                                                                                                                                           | Next `0.x`            | Phase 4: the `./testing` export and the `vitest` peer dependency, global setup, the fixtures (unique ids, cleanup), `expectEventually`, builders. Phase 3: the per-version spec check                                                                                                                                                                        |
 | D       | The loop back                 | A test can drive an order through `SHIPPED` and `DELIVERED`, cancel it, and use the flag-gated simulation endpoint                                                                                                                  | Next `0.x`            | Phase 3: the `admin` caller (`as('admin')`), the feature flag providers and helpers (decision record 0014)                                                                                                                                                                                                                                                   |
@@ -81,16 +81,16 @@ The work is built in vertical slices that follow the Storefront backend's slices
 5. The protected-environment guard.
 6. The first Orders tests against the mocks (`getVersion`, `listProducts`, `createOrder` with an idempotency key, `getOrder`, a 404 and a 403).
 7. Build and package: `dist/`, `exports`, declarations, a tarball check, and an install into an empty project in CI.
-8. Publish `0.1.0`: decision record 0006 confirmed, the release workflow, `docs/publishing.md`, a short install section in the README, `"private": true` removed, and the hand-off to the backend project.
+8. Publish `0.1.x`: decision record 0006 confirmed, the release workflow, `docs/publishing.md`, a short install section in the README, `"private": true` removed, and the hand-off to the backend project.
 
 **Decisions for the first publish** (ALP-31):
 
 - **The name** is `spec-driven-test-client`, unscoped (free on npm on 2026-11-29). If npm refuses it at publish time, the fallback is `@fushinoryuu/spec-driven-test-client`. The registry is public npm, and the license, `GPL-3.0-only`, is public with the package (decision record 0006).
-- **`0.1.0` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
+- **`0.1.x` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
 - **`dev` base URLs are not known in advance.** A run of the backend deploys and destroys the stage, so until the stage manifest exists (slice E), the per-service base URL comes from an environment variable and the `local` stage keeps the mocks' URLs.
 - **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks, and the same file can run against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
 
-**What `0.1.0` leaves out:** the customers and shipping clients, the `admin` caller, feature flags, the warm-up hook, retries and request logging, the stage manifest, the `./testing` helpers, the bearer token stretch goal, and the stub service.
+**What `0.1.x` leaves out:** the customers and shipping clients, the `admin` caller, feature flags, the warm-up hook, retries and request logging, the stage manifest, the `./testing` helpers, the bearer token stretch goal, and the stub service.
 
 - **Why this order.** The generated Orders client already exists, and the mocks let every slice A ticket be proved offline, so the first publish does not wait for a deployed stage. Each later slice follows the backend slice that makes its service testable.
 - **Deferred, not dropped.** The boxes in the checklist below say which slice or "after slice E" takes each one, and the epics in Jira hold the same list. Work after slice E happens when it makes sense, not on a schedule.
@@ -131,7 +131,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 ### Phase 3: Client facade and configuration
 
 - [x] Document the call shape: one request object in, `{ ok, status, headers, data }` out, no throw on HTTP error statuses (slice A). `docs/client-api.md` covers the call shape, the helpers and the client
-- [x] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.0`)
+- [x] Typed facade over generated API classes, no hand edits per endpoint (slice A, with an explicit registry that holds Orders only in `0.1.x`)
 - [ ] Version segment in the facade (`testclient.ordersService.v1.orders.getOrder`, with `v0` for the operational routes) (slice A) and a per-version spec version check (slice C)
     - Done (ALP-33): the version segment, with its own request and response types for each version.
     - Left: the per-version spec version check (slice C).
@@ -150,9 +150,9 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [ ] Protected-environment guard (slice A)
     - Done (ALP-35): the guard in the transport, the unlock by `TESTCLIENT_ALLOW_PROTECTED_WRITES=1` and `allowProtectedWrites: true` together, the loud log of an allowed write, and the startup message.
     - Left: the per-test marker (slice C) and the refusal in global setup (slices C and E).
-- [ ] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published, with the version bumped by hand (slice A)
-    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` at `0.1.0` and no longer private.
-    - Left: the publish of `0.1.0` and the hand-off to the backend project (the maintainer).
+- [ ] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published (slice A)
+    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` at `0.1.0` and no longer private. The patch of a release is the run number of the workflow, and the workflow makes the tag.
+    - Left: the first publish and the hand-off to the backend project (the maintainer).
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 
 ### Phase 4: Test authoring with vitest
@@ -180,7 +180,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 
 ### Phase 6: Polish
 
-- [ ] README with pipeline diagram and quick start (after slice E; slice A adds a short install section when `0.1.0` is published)
+- [ ] README with pipeline diagram and quick start (after slice E; slice A adds a short install section when `0.1.x` is published)
 - [ ] Short demo recording or annotated transcript (after slice E)
 - [ ] Measured claims (time to add an endpoint, hand-written vs generated lines) (after slice E)
 - [ ] Repo hygiene, AWS teardown instructions (after slice E)
