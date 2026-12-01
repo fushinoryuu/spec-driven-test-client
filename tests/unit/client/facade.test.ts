@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ApiTestError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse } from '../../../src/client/index.ts';
+import { ApiTestError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse, type CallSettings } from '../../../src/client/index.ts';
 import { createFacade } from '../../../src/client/facade.ts';
 import { services, version, type ServiceVersion } from '../../../src/client/services.ts';
 import * as ordersRuntime from '../../../src/generated/orders-service-v1/client/index.ts';
@@ -87,10 +87,10 @@ describe('the types of the client', () => {
         expectTypeOf(status).returns.resolves.toEqualTypeOf<Order>();
     });
 
-    it('takes an optional request when every parameter is optional, and no argument when there is none', () => {
-        expectTypeOf(client.ordersService.v1.products.listProducts).parameters.toEqualTypeOf<[request?: { cursor?: string; limit?: number }]>();
-        expectTypeOf(client.ordersService.v0.operations.getVersion).parameters.toEqualTypeOf<[]>();
-        expectTypeOf(client.ordersService.v0.operations.getHealth).parameters.toEqualTypeOf<[]>();
+    it('takes an optional request when every parameter is optional, and only the settings when there is no request', () => {
+        expectTypeOf(client.ordersService.v1.products.listProducts).parameters.toEqualTypeOf<[request?: { cursor?: string; limit?: number }, settings?: CallSettings]>();
+        expectTypeOf(client.ordersService.v0.operations.getVersion).parameters.toEqualTypeOf<[settings?: CallSettings]>();
+        expectTypeOf(client.ordersService.v0.operations.getHealth).parameters.toEqualTypeOf<[settings?: CallSettings]>();
     });
 
     // Never called: each line is a compile error, and `@ts-expect-error` fails the typecheck if one stops being an error.
@@ -104,8 +104,8 @@ describe('the types of the client', () => {
         void client.ordersService.v1.orders.getOrder({ orderId: 'o-1', unknown: true });
         // @ts-expect-error a request is required when a parameter is
         void client.ordersService.v1.orders.getOrder();
-        // @ts-expect-error getVersion takes no argument
-        void client.ordersService.v0.operations.getVersion({});
+        // @ts-expect-error getVersion takes no request, and the settings have no field of that name
+        void client.ordersService.v0.operations.getVersion({ orderId: 'o-1' });
         // An unknown version.
         // @ts-expect-error orders-service has no v2
         void client.ordersService.v2;
@@ -351,10 +351,10 @@ describe('an operation that the facade has not seen before', () => {
 
         expectTypeOf<keyof typeof facade.widgetService.v1>().toEqualTypeOf<'widgets' | 'gadgets'>();
         expectTypeOf<keyof typeof facade.widgetService.v1.widgets>().toEqualTypeOf<'getWidget' | 'listWidgets' | 'getWidgetTimeline'>();
-        expectTypeOf(facade.widgetService.v1.widgets.getWidgetTimeline).parameters.toEqualTypeOf<[request: { widgetId: string }]>();
+        expectTypeOf(facade.widgetService.v1.widgets.getWidgetTimeline).parameters.toEqualTypeOf<[request: { widgetId: string }, settings?: CallSettings]>();
         expectTypeOf(facade.widgetService.v1.widgets.getWidgetTimeline).returns.toEqualTypeOf<Promise<ApiResponse<{ events: string[] }>>>();
-        expectTypeOf(facade.widgetService.v1.widgets.listWidgets).parameters.toEqualTypeOf<[request?: { limit?: number }]>();
-        expectTypeOf(facade.widgetService.v1.gadgets.ping).parameters.toEqualTypeOf<[]>();
+        expectTypeOf(facade.widgetService.v1.widgets.listWidgets).parameters.toEqualTypeOf<[request?: { limit?: number }, settings?: CallSettings]>();
+        expectTypeOf(facade.widgetService.v1.gadgets.ping).parameters.toEqualTypeOf<[settings?: CallSettings]>();
     });
 
     it('is called, with no edit of the facade', async () => {
