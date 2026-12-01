@@ -198,7 +198,7 @@ Real services usually use bearer tokens, not API keys. When no API key is config
 The `client` of each generated folder is the hook for a custom transport: its config takes a custom `fetch`, and `client.interceptors` has request, response and error hooks. Use them, not a fork of the runtime, because the generated folders are never edited by hand ([0003](../decisions/0003-generated-code-in-git.md)). The transport ticket confirms the exact option names against the generated runtime.
 
 - [ ] **Correlation id** header on every request, logged so a failing test can be matched to backend logs.
-    - Done (ALP-34): the header on every request (a UUID, or the one the caller set), in `ApiTestError.correlationId` and in the failure message of `expectStatus` and `expectProblem`, which falls back to the id the request was sent with when the response has none.
+    - Done (ALP-34): the header on every request (a UUID, or the one the caller set), in `TestClientError.correlationId` and in the failure message of `expectStatus` and `expectProblem`, which falls back to the id the request was sent with when the response has none.
     - Left: logging it, which comes with redacted logging (after slice E).
 - [ ] **Logging** of method, path, status, and duration, with auth headers and configured fields redacted. Quiet by default, verbose with an env var.
 - [x] **Timeouts** with a sensible default and a per-call override. The default is 30 seconds and the override is `{ timeoutMs }` as the last argument of a call. Per-service defaults come with the warm-up hook (slice B).
@@ -210,7 +210,7 @@ The `client` of each generated folder is the hook for a custom transport: its co
 Generated clients usually throw on non-2xx responses. This library does not (decision record 0010), because a 404 or 409 is an expected outcome in a negative test.
 
 - [x] A call returns `{ ok, status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
-    - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort.
+    - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `TestClientError` for a network error, a timeout or an abort.
     - Done (ALP-34): a client from `createClient` times out after 30 seconds by default, and the timeout is the library error.
     - Done (ALP-35): the guard blocking a write throws the same error.
 - [x] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line. For a 2xx status the body is typed as the success model, and for any other status it is `unknown`, because an error body is a `Problem` only when a service made it (`expectProblem` reads it).
@@ -279,13 +279,17 @@ Integration tests that can point at any environment need a seatbelt.
 
 The package is published from slice A, as `0.x` versions, so publishing is exercised long before v1.0.0 and the backend project can adopt the package as soon as the services it tests are deployed. Phase 5 adds the spec-diff version rules, the changelog and the example consumer on top of this.
 
-- [ ] Build to a `dist/` folder with type declarations, including the generated clients. Choose a build tool you can explain (plain `tsc` or a bundler such as tsup). `package.json` `exports` for the main entry. The `./testing` subpath and the `vitest` peer dependency arrive with the helpers in Phase 4.
+- [x] Build to a `dist/` folder with type declarations, including the generated clients of the registered services. Choose a build tool you can explain (plain `tsc` or a bundler such as tsup). `package.json` `exports` for the main entry. The `./testing` subpath and the `vitest` peer dependency arrive with the helpers in Phase 4. (ALP-37: plain `tsc`, `tsconfig.build.json`, `rewriteRelativeImportExtensions`, see [docs/publishing.md](../publishing.md).)
 - [ ] Confirm the registry in decision record 0006 (public npm or GitHub Packages), checking name availability, install friction, provenance support and cost at that time, and set the record's status to Accepted. Remove `"private": true` only in the pull request that does the first publish.
 - [ ] Release workflow (`release.yml`): started by hand or by a tag, it builds, runs lint, format check, typecheck, the unit tests and `generate:check`, then publishes with provenance if the registry supports it. Registry credentials are repository secrets, never in files.
 - [ ] Versions are `0.x.y`, set by hand in `package.json` and tagged. While the version is `0.x`, a breaking change may come in a minor version. Write the GitHub release notes by hand until Phase 5 generates them from the changelog.
 - [ ] Dry run first: `npm pack` and inspect the tarball before the first real publish. It must hold built output and type declarations, with no secrets, `.env` files, `TODO.md`, test output, scratch folders or generator inputs. Published versions cannot be fully taken back.
-- [ ] A check that the packed tarball works from outside the repository: install it into an empty project and typecheck one call such as `testclient.ordersService.v0.operations.getVersion()`.
+    - Done (ALP-37): the script and the unit test that list the files of `npm pack --dry-run` and refuse anything but built output, declarations, `package.json`, the license and the README, and the clients of unregistered services.
+    - Left: the dry run by hand before the first real publish (the publish ticket).
+- [x] A check that the packed tarball works from outside the repository: install it into an empty project and typecheck one call such as `testclient.ordersService.v0.operations.getVersion()`. (ALP-37: `npm run check:package`, a CI step. It also runs the call.)
 - [ ] `docs/publishing.md`: the package name, the registry, how to cut a `0.x` release, how to run the dry run, and how a project installs a version.
+    - Done (ALP-37): the page, with what the package holds, the build and the check of the package.
+    - Left: the package name, the registry, how to cut a `0.x` release and how a project installs a version (the publish ticket).
 - [ ] Hand-off: after the first publish, tell the backend project the package name, how to install it and which version to use. Until it adopts the package, its suites keep calling the API with plain `fetch`.
 
 ## Tasks
@@ -307,12 +311,15 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
 - [x] Export a ready-to-use default client for the common case. (`testclient`, built from `TEST_ENV` on first use.)
 - [ ] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
+    - Done (ALP-37): the build, the tarball check and the CI step.
+    - Left: the registry, the release workflow and the publish (the publish ticket).
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
     - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
     - Done (ALP-34, part 2): the correlation id on every request, the timeout (default, per client and per call, and a bad value), the id in the library error and in the failure message, and the per-call settings types.
     - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
     - Done (ALP-35): the guard (a write to `prod` is blocked before any network call, a read passes, a write passes only with both parts of the unlock and is logged, `dev` and `local` are not affected, and the message names the stage and the unlock and holds no key), and the startup message.
+    - Done (ALP-37): the contents of the tarball (built output and declarations only, no unregistered client, no stray file).
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `testclient.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 
