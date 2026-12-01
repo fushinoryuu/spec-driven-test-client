@@ -45,6 +45,7 @@ This document is the detailed task list. The work is built in slices that follow
 ### 1. Vitest configuration
 
 - [ ] Separate the library's own unit tests from the example suites using vitest projects (or separate config files), so `npm test` is fast and offline and `npm run test:examples` runs the suites against the stub service, also offline.
+    - Done (slice A, ALP-36): the `include` of `vitest.config.ts` also lists `tests/examples/`, so `npm test` runs the Storefront examples. The split into projects and `npm run test:examples` wait for the stub service.
 - [ ] Sensible defaults for suites that call a service: a longer test timeout, retries at the runner level only when explicitly enabled, and sequential execution within a file.
 - [ ] Reporters: the default reporter locally, plus JUnit or JSON output in CI for test result tooling.
 - [ ] Document the project layout a consuming project should use, and show it working in the example consumer (Phase 5):
@@ -101,6 +102,8 @@ The example suites run against a stub service defined in this repository: a smal
 - [ ] **API versions:** call the same operation through `v1` and `v2` side by side, assert each version's own response shape, and show that a field that exists only in `v2` is a type error on `v1`.
 - [ ] **Feature flags:** run a suite with the flag on and with the flag off, using the static provider. Assert the documented response in each state (success when on, 404 `Problem` when off), skip tests with `flags.require` when the state does not match, and check that the run summary lists the skipped tests. A unit test covers the LaunchDarkly provider against a fake `fetch`.
 - [ ] **Storefront-shaped read-only examples:** a few tests that call the Storefront operations that need no state (`getVersion`, `getHealth`, `listProducts`) against the spec-driven mocks from Phase 1. They run offline in CI, show the real call shapes (`apitest.ordersService.v1.products.listProducts`), and are what the compile-time proof below runs against.
+    - Done (slice A, ALP-36): `tests/examples/storefront/orders.test.ts` runs `getVersion`, `listProducts`, `createOrder` (with a repeated idempotency key), `getOrder`, a 404 and a 403 against the Orders mock, in memory, and the same file runs against a deployed `dev` stage (see "Running the Storefront examples" in `docs/client-api.md`). `npm test` runs it.
+    - Left: `getHealth`, the examples for customers (slice B) and shipping (slice C), and the compile-time proof of task 7 that runs against them.
 - [ ] Stretch: **Token refresh.** Against the mock OAuth2 server and a stub API, set a short token lifetime, make calls across the expiry, and assert that every call succeeds and that only the expected number of token requests were made.
 - [ ] Each suite carries a comment explaining which library feature it demonstrates.
 

@@ -83,7 +83,21 @@ Both pass. The key can be any value, because the mock only checks that one is se
 
 ## Pointing the client at the mocks
 
-The generated clients and the facade do not exist yet (Phases 2 and 3). When they do, the client takes a base URL per service, and the mocks' base URLs go there: for example `http://127.0.0.1:4011` for `orders-service`. The routes already start with `/v0` or `/v1`, so the base URL has no version. Phase 3 adds a base URL override per service by environment variable for this, and extends [config/environments.ts](../config/environments.ts), which already has the `local` stage.
+The client takes a base URL per service, and the routes already start with `/v0` or `/v1`, so the base URL has no version. Three ways, the first one found wins:
+
+```ts
+import { createClient } from 'spec-driven-test-client';
+
+// 1. The option. The mocks of `npm run mock` listen on 127.0.0.1:4010 to 4012, and `--port 0` picks free ports.
+createClient({ env: 'local', baseUrls: { ordersService: 'http://127.0.0.1:4011' } });
+
+// 2. The variable APITEST_LOCAL_ORDERS_SERVICE_BASE_URL.
+// 3. config/environments.ts: the `local` stage already has the default URLs, so TEST_ENV=local needs nothing else.
+```
+
+Set `APITEST_LOCAL_TESTS_API_KEY` to any value, because a route that needs a key answers 403 without one. [docs/client-api.md](../docs/client-api.md) has the details.
+
+The first Storefront-shaped examples, [tests/examples/storefront/orders.test.ts](../tests/examples/storefront/orders.test.ts), call the mock of the Orders service in memory, with no socket: a fake `fetch` hands each request to `respond()`. `npm test` runs them. A test that needs a real socket starts the mocks with `startMocks({ basePort: 0 })`, as [tests/unit/client/mocks.test.ts](../tests/unit/client/mocks.test.ts) does.
 
 ## Why a small server of our own
 

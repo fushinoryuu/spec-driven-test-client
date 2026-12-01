@@ -2,7 +2,7 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the protected-environment guard, the call shape and the helpers `expectStatus` and `expectProblem`.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the protected-environment guard, the call shape, the helpers `expectStatus` and `expectProblem`, and the first Storefront examples.
 
 ## The client
 
@@ -248,6 +248,36 @@ A body longer than 1,000 characters is cut. If the pending call fails with no re
 | `cause`         | the original error. Read `cause.name` to tell a `TimeoutError` or an `AbortError` from a network error |
 
 The error never carries a header, an API key or a query string.
+
+## Running the Storefront examples
+
+[tests/examples/storefront/orders.test.ts](../tests/examples/storefront/orders.test.ts) holds the first Storefront-shaped tests of the Orders service. Each one says in a comment which feature of the library it shows: `getVersion`, `listProducts` (a route that needs the `tests` key), `createOrder` with an `Idempotency-Key` and a repeat of the same key, `getOrder`, a 404 checked with `expectProblem`, and a 403 with `auth: noAuth`.
+
+**Against the mocks** (the default). `npm test` runs them with no network, no secrets and no server: a fake `fetch` hands each request to the mock of the Orders service, in memory. The mocks keep no state, so two things differ from a real stage, and the file says so in comments:
+
+- `getOrder` answers with the example order for any id, so the 404 is asked for with the header `Prefer: code=404`, which the test adds to its own `fetch`.
+- Idempotency is not modeled. The repeated `createOrder` proves that both calls went out with the same header and that the answers agree. It does not prove that the service placed one order.
+
+**Against a deployed `dev` stage.** The same file runs with nothing changed in it. Set these and run it:
+
+```sh
+TEST_ENV=dev \
+APITEST_DEV_ORDERS_SERVICE_BASE_URL=<the base URL of the service, with no /v1> \
+APITEST_DEV_TESTS_API_KEY=<the tests key> \
+APITEST_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
+npx vitest run tests/examples/storefront/orders.test.ts
+```
+
+| Variable                              | Why                                                                                                                                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_ENV=dev`                        | Picks the stage. The file runs against the mocks when it is unset or `local`                                                                                                                                                    |
+| `APITEST_DEV_ORDERS_SERVICE_BASE_URL` | The `dev` stage is recreated by every backend run, so its URL is not in the repository. See [Environments](#environments-and-the-api-key)                                                                                       |
+| `APITEST_DEV_TESTS_API_KEY`           | The `tests` key of the stage                                                                                                                                                                                                    |
+| `APITEST_EXAMPLE_CUSTOMER_ID`         | Only these examples read it. `createOrder` answers 422 for a customer that does not exist, and the customers service is not in the package yet, so a test cannot create one. The mocks accept any id, so it is not needed there |
+
+Run it against `dev` only. `createOrder` writes, and the guard refuses it on `prod`. The orders it places stay on the stage, because cleanup comes with the fixtures (slice C). The first call after a pause of the customers database can answer 503 until the warm-up hook arrives (slice B), so run it again.
+
+Run against a mock that listens on a port, with the stage set to `dev`, the file passes except the 404 test, because the mock has no state (see above). That was checked by hand for this ticket. It was not run against a deployed `dev` stage, because none is up.
 
 ## `callOperation`
 

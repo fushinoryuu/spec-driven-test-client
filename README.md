@@ -32,7 +32,7 @@ npm ci
 | `npm run format:check`   | Checks code formatting with Prettier. `src/generated/` is excluded.                                                                                  |
 | `npm run format`         | Rewrites files with Prettier.                                                                                                                        |
 | `npm run typecheck`      | Runs the TypeScript compiler without emitting. Includes generated code.                                                                              |
-| `npm test`               | Runs the unit tests in `tests/unit/` with vitest.                                                                                                    |
+| `npm test`               | Runs the unit tests in `tests/unit/` and the Storefront examples in `tests/examples/` with vitest. Both run offline.                                 |
 
 CI runs the same checks, in the same order, on every pull request and every push to `main`.
 
