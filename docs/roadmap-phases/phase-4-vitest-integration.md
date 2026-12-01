@@ -60,7 +60,7 @@ This document is the detailed task list. The work is built in slices that follow
 - [ ] Verify each target service is reachable and run the per-version check from Phase 3: compare every entry of `specVersions` from `GET /v0/version` with the `info.version` of the spec whose file suffix matches the key. A mismatch warns clearly (this catches "tests ran against a stale environment"). The stage manifest lists the expected spec versions per service. Also check that the reported `stage` matches the selected environment.
 - [ ] Resolve the feature flags the tests name (Phase 3) once, cache them for the run, and print them with the target environment. An unknown flag fails here, before any test starts.
 - [ ] For the `full` project only, run each service's warm-up hook before any test starts, notably customers, whose Aurora database may be paused, with a generous timeout. Report how long it took. Skip warm-up for `smoke`. Reuse the stage readiness check's `--warmup` mode from Phase 1.
-- [ ] Refuse to run the `full` project against a protected environment unless the explicit opt-in from Phase 3 is set.
+- [ ] Refuse to run the `full` project against a protected environment unless the explicit opt-in from Phase 3 is set. The opt-in is the variable `APITEST_ALLOW_PROTECTED_WRITES=1` and the client option `allowProtectedWrites` (ALP-35), and global setup can check only the variable.
 
 ### 3. Fixtures
 

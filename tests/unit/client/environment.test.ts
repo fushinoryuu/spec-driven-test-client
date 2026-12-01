@@ -325,6 +325,27 @@ describe('the default client', () => {
         expect(requests[0].headers.get('x-api-key')).toBe(KEY);
         expect(apitest.ordersService).toBe(apitest.ordersService);
     });
+
+    it('can never write to a protected environment, even with the variable set, and still reads', async () => {
+        const { requests, fetch } = recorder();
+        vi.stubEnv('TEST_ENV', 'prod');
+        vi.stubEnv('APITEST_ALLOW_PROTECTED_WRITES', '1');
+        vi.stubEnv('APITEST_PROD_ORDERS_SERVICE_BASE_URL', 'http://orders.test');
+        vi.stubEnv('APITEST_PROD_TESTS_API_KEY', KEY);
+        vi.stubGlobal('fetch', fetch);
+        vi.resetModules();
+
+        // The module is imported again after the reset, so the error class is the one of this import.
+        const { apitest, ApiTestError: BlockedError } = await import('../../../src/client/index.ts');
+        const error = await apitest.ordersService.v1.orders.createOrder({ 'Idempotency-Key': 'key-1', createOrder: { customerId: 'c-1', items: [{ productId: 'p-1', quantity: 1 }] } }).catch((caught: unknown) => caught);
+        const read = await apitest.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
+
+        expect(error).toBeInstanceOf(BlockedError);
+        expect((error as ApiTestError).message).toContain('Blocked POST /v1/orders');
+        expect(read.status).toBe(200);
+        // Only the read reached `fetch`.
+        expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual(['GET /v1/orders/o-1']);
+    });
 });
 
 // Runs a call and returns what it threw. A service with no base URL throws when it is read, before any promise exists.

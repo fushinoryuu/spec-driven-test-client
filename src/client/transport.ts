@@ -2,10 +2,12 @@
 // never edited by hand (decision records 0003 and 0008). The interceptor runs after the request is built and before it is sent, and
 // a failure in it ends the call with no response, which `callOperation` turns into a library error.
 //
-// In order, it gives the request a correlation id, adds the auth headers when the route needs a key, and sets the timeout.
+// In order, it runs the protected-environment guard, gives the request a correlation id, adds the auth headers when the route needs a key,
+// and sets the timeout. The guard is first, so a blocked write needs no key and sends nothing.
 
 import type { AuthHeaders } from './auth.ts';
 import { ApiTestError } from './errors.ts';
+import type { Guard } from './safety.ts';
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
 
@@ -32,6 +34,8 @@ export type RequestHook = (request: Request, options: RequestOptions) => Request
 export type TransportClient = { interceptors: { request: { use: (hook: RequestHook) => unknown } } };
 
 export type Transport = {
+    // Throws the library error for a request the environment does not allow. It is required, so no client is built without one.
+    guard: Guard;
     // The headers that authenticate a request to this service.
     authenticate: () => AuthHeaders | Promise<AuthHeaders>;
     // How long a request may take, in milliseconds. The default is `DEFAULT_TIMEOUT_MS`.
@@ -42,6 +46,8 @@ export function applyTransport(client: TransportClient, transport: Transport): v
     const defaultTimeoutMs = transport.timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : checkTimeout(transport.timeoutMs, 'timeoutMs');
 
     client.interceptors.request.use(async (request, options) => {
+        transport.guard(request);
+
         // An id that the caller set (in `headers`) is kept, so a test can search the backend logs for a value it chose.
         if (!request.headers.has(CORRELATION_ID_HEADER)) request.headers.set(CORRELATION_ID_HEADER, globalThis.crypto.randomUUID());
 

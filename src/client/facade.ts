@@ -14,6 +14,7 @@ import { apiKeyFromVariables, type AuthProvider } from './auth.ts';
 import { checkCaller, normalizeBaseUrl, resolveBaseUrl, selectStage, type Caller, type Variables } from './config.ts';
 import { ApiTestError } from './errors.ts';
 import { callOperation, type ApiResponse, type GeneratedResult, type SuccessData } from './response.ts';
+import { checkAllowProtectedWrites, createGuard, describeTarget } from './safety.ts';
 import { services, type Services, type ServiceRegistry, type ServiceVersion } from './services.ts';
 import { applySettings, applyTransport, checkTimeout, type CallSettings, type TransportClient } from './transport.ts';
 
@@ -64,6 +65,8 @@ export type CreateClientOptions = {
     auth?: AuthProvider;
     // Who the client calls as. Only `tests` is supported.
     caller?: Caller;
+    // Half of the unlock for writes to a protected environment (`prod`). The other half is `APITEST_ALLOW_PROTECTED_WRITES=1`. Both are needed.
+    allowProtectedWrites?: boolean;
     // How long a request may take, in milliseconds. The default is 30 seconds. A call can set its own as `{ timeoutMs }` after the request.
     timeoutMs?: number;
     // Where `TEST_ENV` and the other variables are read from. The default is `process.env`.
@@ -88,13 +91,18 @@ export function createClient(options: CreateClientOptions = {}): ApiClient {
     const auth = options.auth ?? apiKeyFromVariables(variables);
     const baseUrls = checkBaseUrls(options.baseUrls);
     const timeoutMs = options.timeoutMs === undefined ? undefined : checkTimeout(options.timeoutMs, 'timeoutMs');
+    const guardOptions = { stage, allowProtectedWrites: checkAllowProtectedWrites(options.allowProtectedWrites), variables };
+    const guard = createGuard(guardOptions);
+
+    // Once per client, so a run states its target before the first call.
+    console.info(describeTarget(guardOptions));
 
     return createFacade(services, {
         baseUrls,
         resolveBaseUrl: (service) => resolveBaseUrl(stage, service, variables),
         headers: options.headers,
         fetch: options.fetch,
-        prepareClient: (service, client) => applyTransport(client, { authenticate: () => auth({ stage, caller, service }), timeoutMs })
+        prepareClient: (service, client) => applyTransport(client, { guard, authenticate: () => auth({ stage, caller, service }), timeoutMs })
     });
 }
 
