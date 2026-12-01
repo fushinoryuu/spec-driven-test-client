@@ -7,10 +7,11 @@ import { testclient, createClient, expectProblem, expectStatus, noAuth } from '.
 // The first Storefront-shaped examples: what a test of the Orders service looks like with this library. Each test says which feature it shows.
 //
 // By default they run against the spec-driven mocks (mock/README.md), with no network, no secrets and no running server: a fake `fetch`
-// hands each request to the mock of the service, as the mock tests do. The same file runs against a deployed `dev` stage when TEST_ENV is
-// `dev`, with nothing changed in it. The variables to set are in docs/client-api.md ("Running the Storefront examples"):
+// hands each request to the mock of the service, as the mock tests do. The same file runs against a deployed `dev` stage when
+// TESTCLIENT_EXAMPLES_STAGE is `dev`, with nothing changed in it. The variables to set are in docs/client-api.md ("Running the Storefront
+// examples"):
 //
-//     TEST_ENV=dev \
+//     TESTCLIENT_EXAMPLES_STAGE=dev \
 //     TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL=<the base URL, with no /v1> \
 //     TESTCLIENT_DEV_TESTS_API_KEY=<the tests key> \
 //     TESTCLIENT_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
@@ -19,12 +20,19 @@ import { testclient, createClient, expectProblem, expectStatus, noAuth } from '.
 // What differs between the two is only what the setup below says. The mocks have no state and answer `getOrder` with the example order
 // for any id, so a 404 is asked for with `Prefer: code=404`. The mocks do not model idempotency either. Run this file only against `dev`:
 // `createOrder` writes, and the guard of the library refuses it on `prod`.
+//
+// The stage comes from TESTCLIENT_EXAMPLES_STAGE and never from TEST_ENV, which a shell may export for other work. So `npm test` stays
+// offline, whatever the shell holds, and the file sets TEST_ENV itself for the client.
 
 // A real stage can be slow, notably on the first call after a pause of the customers database.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const SPECS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'specs');
-const stage = process.env.TEST_ENV || 'local';
+const requestedStage = process.env.TESTCLIENT_EXAMPLES_STAGE || 'local';
+if (requestedStage !== 'local' && requestedStage !== 'dev') {
+    throw new Error(`TESTCLIENT_EXAMPLES_STAGE must be dev, or unset to use the mocks. These examples write data, so they never run against ${requestedStage}.`);
+}
+const stage: 'local' | 'dev' = requestedStage;
 const onMocks = stage === 'local';
 
 // The customer of the order. The mocks accept any id, and a real stage needs one that exists (the customers service joins the package in a
@@ -57,10 +65,12 @@ function fetchFromMock(service: MockService, extraHeaders: Record<string, string
 let mock: MockService | undefined;
 
 beforeAll(async () => {
+    // The default client reads TEST_ENV and the key from the environment, as it does in a real project. The stage is set here, so a TEST_ENV
+    // from the shell never changes where these examples go.
+    vi.stubEnv('TEST_ENV', stage);
     if (onMocks) {
         mock = (await loadMockServices(SPECS_DIR, { stage: 'local' })).find((service) => service.service === 'orders-service');
-        // The default client reads TEST_ENV and the key from the environment, as it does in a real project. The mocks accept any non-empty key.
-        vi.stubEnv('TEST_ENV', 'local');
+        // The mocks accept any non-empty key.
         vi.stubEnv('TESTCLIENT_LOCAL_TESTS_API_KEY', 'a-key-for-the-mocks');
     }
     vi.stubGlobal('fetch', recordingFetch(onMocks ? fetchFromMock(mock!) : globalThis.fetch));

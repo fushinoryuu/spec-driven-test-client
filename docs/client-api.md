@@ -253,15 +253,15 @@ The error never carries a header, an API key or a query string.
 
 [tests/examples/storefront/orders.test.ts](../tests/examples/storefront/orders.test.ts) holds the first Storefront-shaped tests of the Orders service. Each one says in a comment which feature of the library it shows: `getVersion`, `listProducts` (a route that needs the `tests` key), `createOrder` with an `Idempotency-Key` and a repeat of the same key, `getOrder`, a 404 checked with `expectProblem`, and a 403 with `auth: noAuth`.
 
-**Against the mocks** (the default). `npm test` runs them with no network, no secrets and no server: a fake `fetch` hands each request to the mock of the Orders service, in memory. The mocks keep no state, so two things differ from a real stage, and the file says so in comments:
+**Against the mocks** (the default). `npm test` runs them with no network, no secrets and no server, whatever `TEST_ENV` holds in your shell, because the file takes its stage from `TESTCLIENT_EXAMPLES_STAGE` and never from `TEST_ENV`: a fake `fetch` hands each request to the mock of the Orders service, in memory. The mocks keep no state, so two things differ from a real stage, and the file says so in comments:
 
 - `getOrder` answers with the example order for any id, so the 404 is asked for with the header `Prefer: code=404`, which the test adds to its own `fetch`.
 - Idempotency is not modeled. The repeated `createOrder` proves that both calls went out with the same header and that the answers agree. It does not prove that the service placed one order.
 
-**Against a deployed `dev` stage.** The same file runs with nothing changed in it. Set these and run it:
+**Against a deployed `dev` stage.** The same file runs with nothing changed in it, when you ask for it on purpose. Set these and run it:
 
 ```sh
-TEST_ENV=dev \
+TESTCLIENT_EXAMPLES_STAGE=dev \
 TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL=<the base URL of the service, with no /v1> \
 TESTCLIENT_DEV_TESTS_API_KEY=<the tests key> \
 TESTCLIENT_EXAMPLE_CUSTOMER_ID=<the id of a customer that exists on the stage> \
@@ -270,7 +270,7 @@ npx vitest run tests/examples/storefront/orders.test.ts
 
 | Variable                                 | Why                                                                                                                                                                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEST_ENV=dev`                           | Picks the stage. The file runs against the mocks when it is unset or `local`                                                                                                                                                    |
+| `TESTCLIENT_EXAMPLES_STAGE=dev`          | Picks the stage for these examples only. The file runs against the mocks when it is unset, and refuses any value but `dev`. It sets `TEST_ENV` itself, so the `TEST_ENV` of your shell is ignored                               |
 | `TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL` | The `dev` stage is recreated by every backend run, so its URL is not in the repository. See [Environments](#environments-and-the-api-key)                                                                                       |
 | `TESTCLIENT_DEV_TESTS_API_KEY`           | The `tests` key of the stage                                                                                                                                                                                                    |
 | `TESTCLIENT_EXAMPLE_CUSTOMER_ID`         | Only these examples read it. `createOrder` answers 422 for a customer that does not exist, and the customers service is not in the package yet, so a test cannot create one. The mocks accept any id, so it is not needed there |
