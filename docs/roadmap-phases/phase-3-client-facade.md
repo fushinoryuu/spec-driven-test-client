@@ -123,9 +123,9 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
 
 ### Environments
 
-- [ ] A config file maps `{ environment: { service: baseUrl } }` plus flags per environment (`protected`, `allowWrites`). `prod` is flagged `protected`. `dev` is not.
+- [x] A config file maps `{ environment: { service: baseUrl } }` plus a flag per environment (`protected`). `prod` is flagged `protected`. `dev` is not.
     - Done (ALP-34): `config/environments.ts` has the URLs and `stageSettings` with `protected`. The names of the services in it come from the spec file names, and the registry maps its camel-case names to them.
-    - The `allowWrites` flag is not added (ALP-35). The unlock of writes is a variable and an option, because a flag in a checked-in file would be a third way to open `prod` by accident.
+    - There is no `allowWrites` flag (ALP-35). The unlock of writes is a variable and an option, because a flag in a checked-in file would be a third way to open `prod` by accident.
 - [ ] Base URLs normally come from the backend's stage manifest (service names, base URLs per stage, secret names, deployed spec versions), loaded at startup. A checked-in static config is the fallback when the manifest is unavailable, which is the case until the backend publishes it (its Phase 5). The `dev` stage is recreated on every backend pull request run, so its URLs change each time: read the manifest at the start of every run and never cache URLs between runs.
 - [x] Selection order: explicit `createClient({ env })` argument, then `TEST_ENV` environment variable, then a default (`dev`).
 - [x] Base URLs can be overridden per service by environment variable for ad hoc targets (for example a local mock or a preview deployment). The variable is `APITEST_<STAGE>_<SERVICE>_BASE_URL`, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
@@ -211,8 +211,8 @@ Generated clients usually throw on non-2xx responses. This library does not (dec
 
 - [x] A call returns `{ ok, status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
     - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort.
-    - Done (ALP-35): the guard blocking a write throws the same error.
     - Done (ALP-34): a client from `createClient` times out after 30 seconds by default, and the timeout is the library error.
+    - Done (ALP-35): the guard blocking a write throws the same error.
 - [x] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line. For a 2xx status the body is typed as the success model, and for any other status it is `unknown`, because an error body is a `Problem` only when a service made it (`expectProblem` reads it).
 - [x] The library error type for thrown failures carries the request summary and correlation id. It has no status, because there was no response.
 - [x] Cope with responses produced by API Gateway itself (a missing or invalid key returning 403, throttling returning 429). The backend customizes these to the shared error shape, but `data` must still handle a plain gateway body, typed as text or `unknown` and not as the shared error schema.
