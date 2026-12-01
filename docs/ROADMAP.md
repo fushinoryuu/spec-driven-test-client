@@ -79,7 +79,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 3. The facade: an explicit registry, the version segment, mapped types and a type-level test. The Phase 2 box about custom plugins is settled here.
 4. Environment selection, the base URL override, the `tests` API key, correlation id and timeout. It is built in two pull requests: environment and auth first, then the correlation id and timeouts.
 5. The protected-environment guard.
-6. The first Orders tests against the mocks (`getVersion`, `listProducts`, `createOrder` with an idempotency key, `getOrder`, a 404).
+6. The first Orders tests against the mocks (`getVersion`, `listProducts`, `createOrder` with an idempotency key, `getOrder`, a 404 and a 403).
 7. Build and package: `dist/`, `exports`, declarations, a tarball check, and an install into an empty project in CI.
 8. Publish `0.1.0`: decision record 0006 confirmed, the release workflow, `docs/publishing.md`, a short install section in the README, `"private": true` removed, and the hand-off to the backend project.
 
@@ -88,7 +88,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 - **The name** is `spec-driven-test-client`, unscoped (free on npm on 2026-11-29). If npm refuses it at publish time, the fallback is `@fushinoryuu/spec-driven-test-client`. The registry is public npm, and the license, `GPL-3.0-only`, is public with the package (decision record 0006).
 - **`0.1.0` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
 - **`dev` base URLs are not known in advance.** A run of the backend deploys and destroys the stage, so until the stage manifest exists (slice E), the per-service base URL comes from an environment variable and the `local` stage keeps the mocks' URLs.
-- **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks and against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
+- **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks, and the same file can run against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
 
 **What `0.1.0` leaves out:** the customers and shipping clients, the `admin` caller, feature flags, the warm-up hook, retries and request logging, the stage manifest, the `./testing` helpers, the bearer token stretch goal, and the stub service.
 
@@ -158,6 +158,9 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [ ] Vitest config: global setup, reporters, and the `smoke` and `full` project recipe for consuming projects (slice C: global setup and the `./testing` export; slice E: the recipe)
 - [ ] Fixtures: client, unique ids, cleanup registry (slice C)
 - [ ] Test data builders typed from generated models (slice C)
+- [ ] Storefront-shaped examples that run offline against the spec-driven mocks, and against a deployed `dev` stage with no change to the file (Orders in slice A, customers in slice B, shipping in slice C)
+    - Done (ALP-36): `tests/examples/storefront/orders.test.ts` with `getVersion`, `listProducts`, `createOrder` (and a repeat with the same key), `getOrder`, a 404 and a 403, run by `npm test`, and the steps to run it against `dev` in `docs/client-api.md`. It was run against a mock on a port set up as `dev`, and not against a deployed `dev` stage.
+    - Left: `getHealth`, the customers and shipping examples, and a run against a deployed `dev` stage.
 - [ ] Example suites against an in-process stub service: lifecycle, negative cases, pagination, auth, idempotency, cleanup proof, warm-up (the Storefront suites are written in the backend project) (after slice E: the stub service is deferred, and the first Orders examples run against the mocks in slice A)
 - [ ] Example suites for API versions and feature flags, against the stub service, with a run summary of tests skipped for a flag (after slice E, with the stub service)
 - [ ] Stretch: token refresh suite against a mock OAuth2 server (after slice E, optional)
