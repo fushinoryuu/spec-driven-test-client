@@ -2,15 +2,18 @@ name: Release
 
 # Publishes the package to npm. See docs/publishing.md.
 #
-# - A tag `v<version>` (for example `v0.1.0`) publishes that version. The tag must be on main and must match the version in package.json.
-# - A run by hand on a branch, and a pull request that changes this file, run every step except the publish, and end with `npm publish --dry-run`.
-# - A run by hand on a tag publishes it, so a failed publish is retried with the same tag.
+# - Run it by hand (Actions, Release, Run workflow) on main with "publish" ticked to release. The version is the major and minor of package.json
+#   and the run number of this workflow as the patch, such as 0.1.35. After the publish succeeds, the workflow tags the commit v0.1.35.
+# - Run by hand without "publish", or on any other branch, it runs every step but ends with `npm publish --dry-run`. So does a pull request that
+#   changes this file.
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the package. Only from main. Without it, the last step is a dry run.
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -18,7 +21,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: release
@@ -28,26 +30,42 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
+      - name: Refuse a publish from any branch but main
+        if: inputs.publish && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release is published from main only. This run is on $GITHUB_REF."
+          exit 1
+
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
 
-      - name: Check that the tag is the version in package.json
-        if: github.ref_type == 'tag'
-        run: node scripts/check-release.ts "$GITHUB_REF_NAME"
-
-      - name: Check that the tag is on main
-        if: github.ref_type == 'tag'
+      - name: Set the version from package.json and the run number
+        id: version
         run: |
-          git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tag $GITHUB_REF_NAME is not on main. Merge the change first, then tag the merge."; exit 1; }
+          VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER")
+          npm version "$VERSION" --no-git-tag-version
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the version has no tag yet
+        if: inputs.publish
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::The tag v$VERSION exists, so that version was released. Start a new run."
+            exit 1
+          fi
 
       - run: npm ci
 
@@ -65,11 +83,26 @@ jobs:
         run: npm run check:package
 
       - name: Dry run of the publish
-        if: github.ref_type != 'tag'
+        if: ${{ !inputs.publish }}
         run: npm publish --dry-run
 
       - name: Publish
-        if: github.ref_type == 'tag'
+        if: inputs.publish
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  tag:
+    needs: release
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Tag the commit that was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA"

@@ -4,129 +4,146 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
-import { checkReleaseTag, packageVersion } from '../../../scripts/check-release.ts';
+import { packageVersion, releaseVersion } from '../../../scripts/check-release.ts';
 import { ROOT } from './helpers.ts';
 
-// The release: the check of a tag against the version in `package.json`, and the shape of the workflow that publishes. The workflow itself runs
-// on GitHub, so what can be tested here is what it is allowed to do: publish only a tag, only after the tag check and the other checks, and with
-// the credential in the publish step alone. Starting a Node process takes a moment, so the timeouts are long.
+// The release: how the version is worked out, and the shape of the workflow that publishes. The workflow itself runs on GitHub, so what can be
+// tested here is what it is allowed to do: publish only on request, only from main, only after the other checks, with the credential in the
+// publish step alone, and tag the commit only after the publish worked. Starting a Node process takes a moment, so the timeouts are long.
 vi.setConfig({ testTimeout: 30_000 });
 
 const run = promisify(execFile);
 const SCRIPT = path.join(ROOT, 'scripts', 'check-release.ts');
 
-describe('checkReleaseTag', () => {
-    it('accepts the tag that is v and the version', () => {
-        expect(checkReleaseTag('v0.1.0', '0.1.0')).toEqual([]);
-        expect(checkReleaseTag('v12.3.45', '12.3.45')).toEqual([]);
+describe('releaseVersion', () => {
+    it('keeps the major and the minor of package.json and uses the run number as the patch', () => {
+        expect(releaseVersion('0.1.0', '35')).toBe('0.1.35');
+        expect(releaseVersion('1.3.0', '1')).toBe('1.3.1');
+        expect(releaseVersion('12.40.0', '1204')).toBe('12.40.1204');
     });
 
-    it.each([
-        ['v0.1.1', '0.1.0'],
-        ['v0.2.0', '0.1.0'],
-        ['0.1.0', '0.1.0'],
-        ['V0.1.0', '0.1.0'],
-        ['v0.1.0-rc.1', '0.1.0'],
-        ['v0.1.0 ', '0.1.0'],
-        ['v0.1', '0.1.0'],
-        ['', '0.1.0']
-    ])('refuses the tag "%s" when package.json has %s', (tag, version) => {
-        const problems = checkReleaseTag(tag, version);
-
-        expect(problems).toHaveLength(1);
-        expect(problems[0]).toContain(`v${version}`);
+    it.each([['0.1.1'], ['0.1'], ['0.1.0-rc.1'], ['v0.1.0'], ['0.1.0 '], ['']])('refuses the version "%s" in package.json, because the patch is the run number', (base) => {
+        expect(() => releaseVersion(base, '5')).toThrow(/MAJOR\.MINOR\.0/);
     });
 
-    it.each([['0.1.0-rc.1'], ['0.1'], ['v0.1.0'], ['0.1.0+build.5'], ['']])('refuses the version "%s", even when the tag says the same', (version) => {
-        expect(checkReleaseTag(`v${version}`, version)).toHaveLength(1);
+    it.each([[''], ['0'], ['-3'], ['007'], ['1.5'], ['12a'], [' 12']])('refuses the run number "%s"', (runNumber) => {
+        expect(() => releaseVersion('0.1.0', runNumber)).toThrow(/run number/);
     });
 });
 
 describe('scripts/check-release.ts', () => {
-    it('passes for the tag of the version in package.json', async () => {
-        const version = await packageVersion(ROOT);
+    it('prints the version of package.json with the run number as the patch, and nothing else', async () => {
+        const [major, minor] = (await packageVersion(ROOT)).split('.');
 
-        const { stdout } = await run(process.execPath, [SCRIPT, `v${version}`], { cwd: ROOT });
+        const { stdout } = await run(process.execPath, [SCRIPT, '35'], { cwd: ROOT });
 
-        expect(stdout).toContain(`The tag v${version} is the version in package.json.`);
+        expect(stdout).toBe(`${major}.${minor}.35\n`);
     });
 
-    it('fails, with the tag it expected, for a tag that is not the version in package.json', async () => {
-        const version = await packageVersion(ROOT);
-
-        const failure = await run(process.execPath, [SCRIPT, 'v99.0.0'], { cwd: ROOT }).catch((error: { code: number; stderr: string }) => error);
+    it('fails with a run number that is not a number', async () => {
+        const failure = await run(process.execPath, [SCRIPT, 'abc'], { cwd: ROOT }).catch((error: { code: number; stderr: string }) => error);
 
         expect(failure).toMatchObject({ code: 1 });
-        expect((failure as { stderr: string }).stderr).toContain(`v${version}`);
+        expect((failure as { stderr: string }).stderr).toContain('run number');
     });
 
-    it('is a usage error with no tag, and with two', async () => {
-        for (const args of [[], ['v0.1.0', 'v0.1.1']]) {
+    it('is a usage error with no run number, and with two', async () => {
+        for (const args of [[], ['1', '2']]) {
             const failure = await run(process.execPath, [SCRIPT, ...args], { cwd: ROOT }).catch((error: { code: number; stderr: string }) => error);
 
             expect(failure).toMatchObject({ code: 2 });
         }
     });
+
+    it('accepts the version that package.json has now', async () => {
+        expect(releaseVersion(await packageVersion(ROOT), '1')).toMatch(/^\d+\.\d+\.1$/);
+    });
 });
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
+type Job = { needs?: string; if?: string; permissions: Record<string, string>; steps: Step[] };
 
 const WORKFLOW_PATH = path.join(ROOT, '.github', 'workflows', 'release.yml');
 const workflowText = await readFile(WORKFLOW_PATH, 'utf8');
-const workflow = parse(workflowText) as { on: Record<string, { tags?: string[]; paths?: string[] } | null>; permissions: Record<string, string>; jobs: { release: { steps: Step[] } } };
-const steps = workflow.jobs.release.steps;
+const workflow = parse(workflowText) as { on: Record<string, { inputs?: Record<string, { type: string; default: boolean }>; paths?: string[] } | null>; permissions: Record<string, string>; jobs: { release: Job; tag: Job } };
+const { release, tag } = workflow.jobs;
+const steps = release.steps;
 const indexOfRun = (command: string): number => steps.findIndex((step) => step.run?.includes(command));
 const publishSteps = steps.filter((step) => step.run?.includes('npm publish'));
-const ON_TAG = "github.ref_type == 'tag'";
+// `if: ${{ !inputs.publish }}` and `if: !inputs.publish` mean the same.
+const condition = (value: string | undefined): string | undefined => value?.replace(/^\$\{\{\s*|\s*\}\}$/g, '');
 
 describe('the release workflow', () => {
-    it('starts on a v tag and by hand, and a change to the workflow gets a dry run', () => {
-        expect(workflow.on.push?.tags).toEqual(['v*']);
-        expect(workflow.on).toHaveProperty('workflow_dispatch');
+    it('starts by hand, never on a tag or a push, and a change to the workflow gets a dry run', () => {
+        expect(Object.keys(workflow.on).sort()).toEqual(['pull_request', 'workflow_dispatch']);
         expect(workflow.on.pull_request?.paths).toContain('.github/workflows/release.yml');
     });
 
-    it('asks for read access to the code and the identity token that provenance needs, and nothing else', () => {
-        expect(workflow.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    it('publishes only when asked, and the ask defaults to a dry run', () => {
+        expect(workflow.on.workflow_dispatch?.inputs?.publish).toMatchObject({ type: 'boolean', default: false });
     });
 
-    it('publishes in one step, for a tag only, with provenance, and dry-runs the publish for anything else', () => {
+    it('publishes in one step, only when asked, with provenance, and dry-runs the publish otherwise', () => {
         expect(publishSteps).toHaveLength(2);
         const real = publishSteps.find((step) => !step.run?.includes('--dry-run'))!;
         const dry = publishSteps.find((step) => step.run?.includes('--dry-run'))!;
 
-        expect(real.if).toBe(ON_TAG);
+        expect(condition(real.if)).toBe('inputs.publish');
         expect(real.run).toContain('--provenance');
-        expect(dry.if).toBe("github.ref_type != 'tag'");
+        expect(condition(dry.if)).toBe('!inputs.publish');
     });
 
-    it('checks the tag against package.json and against main before it installs or runs anything', () => {
-        const tagCheck = indexOfRun('scripts/check-release.ts');
-        const onMain = indexOfRun('merge-base --is-ancestor');
+    it('refuses to publish from any branch but main, before it does anything else', () => {
+        const guard = steps[0]!;
 
-        expect(tagCheck).toBeGreaterThan(-1);
-        expect(onMain).toBeGreaterThan(-1);
-        expect(steps[tagCheck]!.if).toBe(ON_TAG);
-        expect(steps[onMain]!.if).toBe(ON_TAG);
-        expect(Math.max(tagCheck, onMain)).toBeLessThan(indexOfRun('npm ci'));
+        expect(condition(guard.if)).toBe("inputs.publish && github.ref != 'refs/heads/main'");
+        expect(guard.run).toContain('exit 1');
     });
 
-    it('runs every check of CI, and the tarball check, before the publish', () => {
+    it('works the version out of package.json and the run number, and checks that it has no tag, before it installs or runs anything', () => {
+        const version = indexOfRun('scripts/check-release.ts');
+        const untagged = indexOfRun('ls-remote --exit-code --tags');
+
+        expect(version).toBeGreaterThan(-1);
+        expect(steps[version]!.run).toContain('$GITHUB_RUN_NUMBER');
+        expect(steps[version]!.run).toContain('npm version "$VERSION" --no-git-tag-version');
+        expect(untagged).toBeGreaterThan(-1);
+        expect(condition(steps[untagged]!.if)).toBe('inputs.publish');
+        expect(Math.max(version, untagged)).toBeLessThan(indexOfRun('npm ci'));
+    });
+
+    it('runs every check of CI, and the tarball check, after the version is set and before the publish', () => {
         const firstPublish = Math.min(...publishSteps.map((step) => steps.indexOf(step)));
+        const version = indexOfRun('scripts/check-release.ts');
 
         for (const command of ['npm run lint', 'npm run format:check', 'npm run typecheck', 'npm run generate:check', 'npm test', 'npm run check:package']) {
             const index = indexOfRun(command);
-            expect(index, command).toBeGreaterThan(-1);
+            expect(index, command).toBeGreaterThan(version);
             expect(index, command).toBeLessThan(firstPublish);
         }
     });
 
     it('gives the registry credential to the publish step alone, from a repository secret', () => {
         const real = publishSteps.find((step) => !step.run?.includes('--dry-run'))!;
-        const others = steps.filter((step) => step !== real);
+        const others = [...steps.filter((step) => step !== real), ...tag.steps];
 
         expect(real.env).toEqual({ NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' });
         expect(JSON.stringify(others)).not.toMatch(/NODE_AUTH_TOKEN|secrets\./);
         expect(workflowText).not.toMatch(/npm_[A-Za-z0-9]{20,}/);
+    });
+
+    it('keeps the release job read-only, with the identity token that provenance needs, and gives write access to the tag job alone', () => {
+        expect(workflow.permissions).toEqual({ contents: 'read' });
+        expect(release.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+        expect(tag.permissions).toEqual({ contents: 'write' });
+    });
+
+    it('tags the commit with the published version, only when it published, and only after the release job passed', () => {
+        expect(tag.needs).toBe('release');
+        expect(condition(tag.if)).toBe('inputs.publish');
+        expect(tag.steps).toHaveLength(1);
+        expect(tag.steps[0]!.env).toMatchObject({ VERSION: '${{ needs.release.outputs.version }}' });
+        expect(tag.steps[0]!.run).toContain('refs/tags/v$VERSION');
+        expect(tag.steps[0]!.run).toContain('$GITHUB_SHA');
     });
 });
