@@ -1,0 +1,75 @@
+name: Release
+
+# Publishes the package to npm. See docs/publishing.md.
+#
+# - A tag `v<version>` (for example `v0.1.0`) publishes that version. The tag must be on main and must match the version in package.json.
+# - A run by hand on a branch, and a pull request that changes this file, run every step except the publish, and end with `npm publish --dry-run`.
+# - A run by hand on a tag publishes it, so a failed publish is retried with the same tag.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/check-release.ts
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      - name: Check that the tag is the version in package.json
+        if: github.ref_type == 'tag'
+        run: node scripts/check-release.ts "$GITHUB_REF_NAME"
+
+      - name: Check that the tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tag $GITHUB_REF_NAME is not on main. Merge the change first, then tag the merge."; exit 1; }
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+      - run: npm run typecheck
+
+      - run: npm run generate:check
+
+      - run: npm test
+
+      - name: Build the package, install the tarball into an empty project and run one call
+        run: npm run check:package
+
+      - name: Dry run of the publish
+        if: github.ref_type != 'tag'
+        run: npm publish --dry-run
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
