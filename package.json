@@ -1,9 +1,24 @@
 {
   "name": "spec-driven-test-client",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Typed, spec-driven API clients and vitest helpers for integration tests",
+  "keywords": [
+    "openapi",
+    "typescript",
+    "api-client",
+    "integration-testing",
+    "vitest",
+    "test-client"
+  ],
   "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fushinoryuu/spec-driven-test-client.git"
+  },
+  "homepage": "https://github.com/fushinoryuu/spec-driven-test-client#readme",
+  "bugs": {
+    "url": "https://github.com/fushinoryuu/spec-driven-test-client/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -19,6 +34,9 @@
     "LICENSE",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "copy-specs": "node scripts/copy-specs.ts",
     "generate": "node scripts/generate.ts",
