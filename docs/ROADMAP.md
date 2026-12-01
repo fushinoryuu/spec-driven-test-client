@@ -148,6 +148,8 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Done (ALP-34): the correlation id on every request, and the timeout with a default and a per-call override.
     - Left: redacted logging and opt-in retries (after slice E).
 - [ ] Protected-environment guard (slice A)
+    - Done (ALP-35): the guard in the transport, the unlock by `APITEST_ALLOW_PROTECTED_WRITES=1` and `allowProtectedWrites: true` together, the loud log of an allowed write, and the startup message.
+    - Left: the per-test marker (slice C) and the refusal in global setup (slices C and E).
 - [ ] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published, with the version bumped by hand (slice A)
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 

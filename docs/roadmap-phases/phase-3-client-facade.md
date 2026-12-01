@@ -110,8 +110,8 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
     - Done (ALP-33): one client per service version, made on first use with `createConfig` (the same options `setConfig` takes, on a new client, so two `createClient` calls share nothing). All versions of a service share its base URL.
     - Left: the environment, and the base URL override for one version (ALP-34).
 - [ ] Auth, the protected-environment guard, logging, timeouts and the warm-up hook apply to every version of a service the same way, with per-version overrides only where config sets them.
-    - Done (ALP-34): auth, the correlation id and the timeout apply to every version of a service the same way, through one interceptor on each client.
-    - Left: the guard (ALP-35), logging, the warm-up hook (slice B), and per-version overrides.
+    - Done (ALP-34, ALP-35): auth, the correlation id, the timeout and the guard apply to every version of a service the same way, through one interceptor on each client.
+    - Left: logging, the warm-up hook (slice B), and per-version overrides.
 - [ ] A clear error when a version is unknown at run time (for example a version named in a base URL override), listing the versions that exist.
     - Done (ALP-33): an unknown version is a type error.
     - Left: the run-time error, which matters once a version can come from config (ALP-34).
@@ -125,7 +125,7 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
 
 - [ ] A config file maps `{ environment: { service: baseUrl } }` plus flags per environment (`protected`, `allowWrites`). `prod` is flagged `protected`. `dev` is not.
     - Done (ALP-34): `config/environments.ts` has the URLs and `stageSettings` with `protected`. The names of the services in it come from the spec file names, and the registry maps its camel-case names to them.
-    - Left: `allowWrites`, which the guard adds (ALP-35).
+    - The `allowWrites` flag is not added (ALP-35). The unlock of writes is a variable and an option, because a flag in a checked-in file would be a third way to open `prod` by accident.
 - [ ] Base URLs normally come from the backend's stage manifest (service names, base URLs per stage, secret names, deployed spec versions), loaded at startup. A checked-in static config is the fallback when the manifest is unavailable, which is the case until the backend publishes it (its Phase 5). The `dev` stage is recreated on every backend pull request run, so its URLs change each time: read the manifest at the start of every run and never cache URLs between runs.
 - [x] Selection order: explicit `createClient({ env })` argument, then `TEST_ENV` environment variable, then a default (`dev`).
 - [x] Base URLs can be overridden per service by environment variable for ad hoc targets (for example a local mock or a preview deployment). The variable is `APITEST_<STAGE>_<SERVICE>_BASE_URL`, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`.
@@ -203,14 +203,15 @@ The `client` of each generated folder is the hook for a custom transport: its co
 - [ ] **Logging** of method, path, status, and duration, with auth headers and configured fields redacted. Quiet by default, verbose with an env var.
 - [x] **Timeouts** with a sensible default and a per-call override. The default is 30 seconds and the override is `{ timeoutMs }` as the last argument of a call. Per-service defaults come with the warm-up hook (slice B).
 - [ ] **Retries** off by default. When enabled, retry only network errors and 502, 503, 504 on idempotent methods, with a cap, and log every retry so it never hides a real problem. The warm-up call has its own bounded retry rule (see Warm-up).
-- [ ] **Safety guard** (below) runs first in the chain.
+- [x] **Safety guard** (below) runs first in the chain. It is the first step of the request interceptor (ALP-35).
 
 ### Errors and negative testing
 
 Generated clients usually throw on non-2xx responses. This library does not (decision record 0010), because a 404 or 409 is an expected outcome in a negative test.
 
-- [ ] A call returns `{ ok, status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
-    - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort. Left: the guard blocking a write (it throws the same error).
+- [x] A call returns `{ ok, status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
+    - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort.
+    - Done (ALP-35): the guard blocking a write throws the same error.
     - Done (ALP-34): a client from `createClient` times out after 30 seconds by default, and the timeout is the library error.
 - [x] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line. For a 2xx status the body is typed as the success model, and for any other status it is `unknown`, because an error body is a `Problem` only when a service made it (`expectProblem` reads it).
 - [x] The library error type for thrown failures carries the request summary and correlation id. It has no status, because there was no response.
@@ -266,11 +267,13 @@ These come from the spec review in ALP-12 (see the review section of [backend-co
 
 Integration tests that can point at any environment need a seatbelt.
 
-- [ ] Environments flagged `protected` (`prod` is flagged by default) allow only safe methods (GET, HEAD, OPTIONS) by default.
+- [x] Environments flagged `protected` (`prod` is flagged by default) allow only safe methods (GET, HEAD, OPTIONS) by default.
 - [ ] Writes to a protected environment require an explicit opt-in that is hard to set by accident (for example both an environment variable and a per-test marker), and are logged loudly.
-- [ ] The guard lives in the transport layer, so it applies to every call and a test cannot bypass it.
-- [ ] Startup message states which environment is targeted and whether it is protected.
-- [ ] Unit tests prove a write to a protected environment is blocked before any network call.
+    - Done (ALP-35): the opt-in is the variable `APITEST_ALLOW_PROTECTED_WRITES=1` and the option `allowProtectedWrites: true`, and both are needed. Every write that it allows is logged as a warning.
+    - Left: the per-test marker, which arrives with the fixtures (slice C).
+- [x] The guard lives in the transport layer, so it applies to every call and a test cannot bypass it. It decides by the stage, so a `prod` base URL given to another stage is not recognized.
+- [x] Startup message states which environment is targeted and whether it is protected. `createClient` prints it once per client (ALP-35). The global setup message (slice C) is separate.
+- [x] Unit tests prove a write to a protected environment is blocked before any network call.
 
 ### Build and publish (`0.x` releases)
 
@@ -296,7 +299,8 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Stretch: implement automatic bearer token acquisition and refresh (see the stretch section above).
 - [ ] Implement the transport wrapper with correlation id, logging, timeout, optional retry, and the guard.
     - Done (ALP-34): the correlation id and the timeout, in `src/client/transport.ts`, with the auth step.
-    - Left: logging and retries (after slice E), and the guard (ALP-35).
+    - Done (ALP-35): the guard, in `src/client/safety.ts`, run first by the transport.
+    - Left: logging and retries (after slice E).
 - [x] Implement the facade with mapped types and call normalization, and a typed `createClient` for custom setups. (`createClient` took the base URLs, headers and a `fetch` in ALP-33. The environment selection and the default `apitest` export came with ALP-34.)
 - [ ] Add the version segment (every Storefront service is versioned) and the per-version spec version check. Decision record 0013 is written in Phase 2.
     - Done (ALP-33): the version segment. Left: the per-version spec version check (slice C).
@@ -308,6 +312,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
     - Done (ALP-34, part 2): the correlation id on every request, the timeout (default, per client and per call, and a bad value), the id in the library error and in the failure message, and the per-call settings types.
     - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
+    - Done (ALP-35): the guard (a write to `prod` is blocked before any network call, a read passes, a write passes only with both parts of the unlock and is logged, `dev` and `local` are not affected, and the message names the stage and the unlock and holds no key), and the startup message.
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `apitest.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 

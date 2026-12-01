@@ -124,11 +124,12 @@ The script uses plain `fetch`. It does not need the generated clients.
 
 The client reads these from the process environment. The full rules are in [docs/client-api.md](docs/client-api.md#environments-and-the-api-key).
 
-| Variable                             | Meaning                                                                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `TEST_ENV`                           | The environment: `dev` (the default), `prod` or `local` (the mocks)                                                            |
-| `APITEST_<STAGE>_<SERVICE>_BASE_URL` | The base URL of a service on a stage, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`. It wins over `config/environments.ts`     |
-| `APITEST_<STAGE>_TESTS_API_KEY`      | The `tests` API key of a stage, such as `APITEST_DEV_TESTS_API_KEY`. The mocks accept any non-empty value. It is never printed |
+| Variable                             | Meaning                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `TEST_ENV`                           | The environment: `dev` (the default), `prod` or `local` (the mocks)                                                             |
+| `APITEST_<STAGE>_<SERVICE>_BASE_URL` | The base URL of a service on a stage, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`. It wins over `config/environments.ts`      |
+| `APITEST_<STAGE>_TESTS_API_KEY`      | The `tests` API key of a stage, such as `APITEST_DEV_TESTS_API_KEY`. The mocks accept any non-empty value. It is never printed  |
+| `APITEST_ALLOW_PROTECTED_WRITES`     | `1` is half of the unlock for writes to a protected environment (`prod`). The other half is an option, see `docs/client-api.md` |
 
 ## Local mocks
 

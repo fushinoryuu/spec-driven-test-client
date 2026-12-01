@@ -2,7 +2,7 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the call shape and the helpers `expectStatus` and `expectProblem`.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the protected-environment guard, the call shape and the helpers `expectStatus` and `expectProblem`.
 
 ## The client
 
@@ -37,16 +37,17 @@ The `0.1.0` package has the Orders service only:
 
 **Options of `createClient`.** All of them are optional.
 
-| Option      | Meaning                                                                                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`       | The environment: `dev`, `prod` or `local`. Without it, the `TEST_ENV` variable, then `dev`. See [Environments](#environments-and-the-api-key)                                                              |
-| `baseUrls`  | The base URL of each service, without the version (`http://127.0.0.1:4011`), because every route in a spec already starts with `/v0` or `/v1`. It wins over the variable and over `config/environments.ts` |
-| `auth`      | The headers that authenticate a route that needs a key, as a provider function. The default sends the `tests` key. `noAuth` sends nothing                                                                  |
-| `caller`    | Who the client calls as. Only `tests` is supported                                                                                                                                                         |
-| `headers`   | Sent with every request to every service                                                                                                                                                                   |
-| `fetch`     | A custom `fetch`, for a proxy or for tests                                                                                                                                                                 |
-| `timeoutMs` | How long a request may take, in milliseconds. The default is 30 seconds. See [the timeout](#correlation-id-and-timeouts)                                                                                   |
-| `variables` | Where `TEST_ENV` and the other variables are read from. The default is `process.env`. A test passes its own, so it never depends on the machine                                                            |
+| Option                 | Meaning                                                                                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`                  | The environment: `dev`, `prod` or `local`. Without it, the `TEST_ENV` variable, then `dev`. See [Environments](#environments-and-the-api-key)                                                              |
+| `baseUrls`             | The base URL of each service, without the version (`http://127.0.0.1:4011`), because every route in a spec already starts with `/v0` or `/v1`. It wins over the variable and over `config/environments.ts` |
+| `auth`                 | The headers that authenticate a route that needs a key, as a provider function. The default sends the `tests` key. `noAuth` sends nothing                                                                  |
+| `caller`               | Who the client calls as. Only `tests` is supported                                                                                                                                                         |
+| `allowProtectedWrites` | Half of the unlock for writes to a protected environment, with `true`. See [the guard](#the-protected-environment-guard)                                                                                   |
+| `headers`              | Sent with every request to every service                                                                                                                                                                   |
+| `fetch`                | A custom `fetch`, for a proxy or for tests                                                                                                                                                                 |
+| `timeoutMs`            | How long a request may take, in milliseconds. The default is 30 seconds. See [the timeout](#correlation-id-and-timeouts)                                                                                   |
+| `variables`            | Where `TEST_ENV` and the other variables are read from. The default is `process.env`. A test passes its own, so it never depends on the machine                                                            |
 
 **The request.** A call takes one object with the fields of the generated request: the path, query and header parameters and the body, by name. It is optional when every field is optional (`listProducts()`), and there is no request for an operation with no parameters (`getVersion()`). The settings of one call (`{ timeoutMs }`) are an optional last argument, after the request, and are never part of it. A call returns the response of [the call shape](#the-call-shape) below, typed with the success model of the operation.
 
@@ -58,7 +59,7 @@ The `0.1.0` package has the Orders service only:
 
 ## Environments and the API key
 
-**The environment** is chosen in this order: the `env` option of `createClient`, then the `TEST_ENV` variable, then `dev`. An unknown value stops `createClient` with the valid ones and where the wrong one came from. `prod` is flagged `protected` in `config/environments.ts`, and `dev` and `local` are not. The flag is read by the protected-environment guard, which is the next ticket.
+**The environment** is chosen in this order: the `env` option of `createClient`, then the `TEST_ENV` variable, then `dev`. An unknown value stops `createClient` with the valid ones and where the wrong one came from. `prod` is flagged `protected` in `config/environments.ts`, and `dev` and `local` are not. The flag is read by [the protected-environment guard](#the-protected-environment-guard).
 
 **The base URL of a service** is chosen in this order, and the first one found wins:
 
@@ -110,6 +111,44 @@ await client.ordersService.v1.products.listProducts(undefined, { timeoutMs: 2_00
 
 The settings of a call are the last argument and not a field of the request, so the request stays one object (decision record [0010](decisions/0010-call-shape.md)). The value is a whole number of milliseconds from 1 to 2,147,483,647, and anything else, or a setting with another name, is an `ApiTestError` before any request is sent. A timeout of the client is checked when `createClient` runs.
 
+## The protected-environment guard
+
+An environment flagged `protected` in `config/environments.ts` (`prod`) allows only `GET`, `HEAD` and `OPTIONS`. Any other method is blocked with an `ApiTestError` before the key is read and before any network call, so a test that points at `prod` by accident cannot change anything there. `dev` and `local` are not protected.
+
+The guard is the first step of the request interceptor of every generated client, so it applies to every call of every service and version. It decides by the stage, not by the base URL: a `prod` URL given to the `dev` stage is not recognized.
+
+A blocked write reads:
+
+```text
+Blocked POST /v1/orders: the prod environment is protected and allows only GET, HEAD, OPTIONS. No request was sent. To write there on purpose, both are needed: set APITEST_ALLOW_PROTECTED_WRITES=1, and pass { allowProtectedWrites: true } to createClient. Still to do: set APITEST_ALLOW_PROTECTED_WRITES=1.
+```
+
+**The unlock** needs both parts, so neither a variable left in a CI job nor one line in a test can open `prod` alone:
+
+```sh
+APITEST_ALLOW_PROTECTED_WRITES=1 TEST_ENV=prod npx vitest run
+```
+
+```ts
+const client = createClient({ env: 'prod', allowProtectedWrites: true });
+```
+
+- Only the value `1` counts for the variable. It is read at every write, so removing it blocks the next one.
+- The default client `apitest` has no options, so it can never write to a protected environment.
+- Every write that the unlock allows is logged as a warning with the method, the path and the stage, and no key or query string. A read is not logged.
+- On a stage that is not protected, the unlock does nothing and nothing is logged.
+- The per-test marker of the Phase 3 plan arrives with the fixtures (slice C), and the `full` project refuses a protected stage in global setup (slices C and E).
+
+**The startup message.** `createClient` prints one line, once per client, with the target and whether a write is possible there. It holds no key and no URL:
+
+```text
+Targeting the prod environment (protected: only GET, HEAD, OPTIONS are allowed).
+Targeting the dev environment (not protected).
+Targeting the prod environment (protected, and writes are allowed on purpose).
+```
+
+It goes to `console.info`, and the warning of an allowed write goes to `console.warn`. Routing them is part of the logging that comes after slice E.
+
 ## The default client
 
 `apitest` is the client for the common case, built from `TEST_ENV` and the `APITEST_*` variables:
@@ -135,7 +174,7 @@ It is built when a service is first read, not when the package is imported, so a
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). [The protected-environment guard](#the-protected-environment-guard) blocking a write throws one as well, before any request, so it has no correlation id.
 
 ## Types
 
