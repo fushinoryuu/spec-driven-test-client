@@ -41,7 +41,8 @@ This document is the detailed task list. The work is built in slices that follow
 | Protected-environment guard                                     | `src/client/safety.ts`                                                                                   |
 | Feature flag providers and helpers                              | `src/client/flags.ts`                                                                                    |
 | Public exports                                                  | `src/index.ts`                                                                                           |
-| Build and packaging config                                      | `package.json` exports, build config                                                                     |
+| Build and packaging config                                      | `package.json` (`exports`, `files`, scripts), `tsconfig.build.json`                                      |
+| Package check (tarball contents, empty-project install)         | `scripts/check-package.ts`, `tests/unit/pipeline/package.test.ts`, a CI step                             |
 | Release workflow                                                | `.github/workflows/release.yml`                                                                          |
 | Publishing guide (name, registry, `0.x` release steps, dry run) | `docs/publishing.md`                                                                                     |
 | Unit tests                                                      | `tests/unit/client/`                                                                                     |

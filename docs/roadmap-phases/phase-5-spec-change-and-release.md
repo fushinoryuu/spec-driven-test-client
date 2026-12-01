@@ -76,7 +76,7 @@ This document is the detailed task list. The work is built in slices that follow
 
 ### 4. CI
 
-- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` already runs there (ALP-24), with no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. The generator is an npm package, so there is no Java or Docker to set up.
+- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` (ALP-24) and `npm run check:package` (ALP-37, the build and the install of the tarball into an empty project) already run there. `generate:check` has no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. The generator is an npm package, so there is no Java or Docker to set up.
 - [ ] **Spec PR job:** runs the diff, comments the result, and fails if a breaking change is not accompanied by a major version bump.
 - [ ] **Examples:** `ci.yml` also runs the example suites against the stub service (`npm run test:examples`), which needs no cloud and no secrets. The scheduled `smoke` run against `prod` and the `full` run against `dev` are jobs of the backend project, which installs this package. `docs/backend-setup.md` gives it a recipe: the vitest projects from Phase 4; the secrets each job needs (the `prod` `tests` key for the scheduled smoke job, the `admin` key stored separately and used only by `full` jobs that need it, the read-only LaunchDarkly token, and never the `services` key); an allowance for the Aurora warm-up in the timeout of `full` jobs; and uploading JUnit or JSON results. Stretch: if a real identity provider is used, its client secrets are stored the same way, one per caller type.
 - [ ] Never run write tests against a protected environment in CI.
@@ -87,7 +87,7 @@ This document is the detailed task list. The work is built in slices that follow
 
 The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in slice A (Phase 3 tasks). This task finishes the release path.
 
-- [ ] Check the tarball dry run still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
+- [ ] Check that `npm run check:package` (ALP-37) still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
 - [ ] Release workflow: on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
 - [ ] The release fails when the tag, `package.json` and the changelog entry disagree.
 - [ ] The step-by-step release instructions in `docs/publishing.md` (from Phase 3) are updated for the automated flow.
