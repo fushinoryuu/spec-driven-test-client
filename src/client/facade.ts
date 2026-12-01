@@ -15,14 +15,15 @@ import { checkCaller, normalizeBaseUrl, resolveBaseUrl, selectStage, type Caller
 import { ApiTestError } from './errors.ts';
 import { callOperation, type ApiResponse, type GeneratedResult, type SuccessData } from './response.ts';
 import { services, type Services, type ServiceRegistry, type ServiceVersion } from './services.ts';
-import { applyTransport, type TransportClient } from './transport.ts';
+import { applySettings, applyTransport, checkTimeout, type CallSettings, type TransportClient } from './transport.ts';
 
 // What a generated static method looks like once the facade has applied the call shape (decision record 0010). The generated signature is
 // `(parameters, options?)`, `(parameters?, options?)` when every parameter is optional, or `(options?)` when the operation has none.
-// The facade takes one request object, or nothing for an operation with no parameters, and returns the normalized response.
+// The facade takes one request object, or nothing for an operation with no parameters, and returns the normalized response. The settings of
+// the call (`{ timeoutMs }`) are the optional last argument, and are never part of the request.
 type Operation<TMethod> = TMethod extends (...args: infer TArgs) => Promise<infer TResult> ? ([TResult] extends [GeneratedResult] ? Call<TArgs, Promise<ApiResponse<SuccessData<TResult>>>> : never) : never;
 
-type Call<TArgs extends unknown[], TReturn> = Required<TArgs>['length'] extends 1 ? () => TReturn : undefined extends TArgs[0] ? (request?: Exclude<TArgs[0], undefined>) => TReturn : (request: TArgs[0]) => TReturn;
+type Call<TArgs extends unknown[], TReturn> = Required<TArgs>['length'] extends 1 ? (settings?: CallSettings) => TReturn : undefined extends TArgs[0] ? (request?: Exclude<TArgs[0], undefined>, settings?: CallSettings) => TReturn : (request: TArgs[0], settings?: CallSettings) => TReturn;
 
 // The static methods of one generated class. `prototype` and the other members that are not functions are left out.
 type Operations<TClass> = { [K in keyof TClass as TClass[K] extends (...args: never[]) => unknown ? K : never]: Operation<TClass[K]> };
@@ -63,6 +64,8 @@ export type CreateClientOptions = {
     auth?: AuthProvider;
     // Who the client calls as. Only `tests` is supported.
     caller?: Caller;
+    // How long a request may take, in milliseconds. The default is 30 seconds. A call can set its own as `{ timeoutMs }` after the request.
+    timeoutMs?: number;
     // Where `TEST_ENV` and the other variables are read from. The default is `process.env`.
     variables?: Variables;
 };
@@ -84,13 +87,14 @@ export function createClient(options: CreateClientOptions = {}): ApiClient {
     const caller = checkCaller(options.caller);
     const auth = options.auth ?? apiKeyFromVariables(variables);
     const baseUrls = checkBaseUrls(options.baseUrls);
+    const timeoutMs = options.timeoutMs === undefined ? undefined : checkTimeout(options.timeoutMs, 'timeoutMs');
 
     return createFacade(services, {
         baseUrls,
         resolveBaseUrl: (service) => resolveBaseUrl(stage, service, variables),
         headers: options.headers,
         fetch: options.fetch,
-        prepareClient: (service, client) => applyTransport(client, { authenticate: () => auth({ stage, caller, service }) })
+        prepareClient: (service, client) => applyTransport(client, { authenticate: () => auth({ stage, caller, service }), timeoutMs })
     });
 }
 
@@ -153,12 +157,15 @@ function buildGroup(path: string, cls: Record<string, unknown>, client: unknown)
 // The generated signature is `(parameters, options?)` for an operation with parameters and `(options?)` for one without. The number of
 // declared parameters tells them apart: the request object takes the first slot in the first case, and there is none in the second.
 // Anything else means the generator changed its output, so it stops here with a clear error and does not guess.
-function wrapMethod(path: string, cls: Record<string, unknown>, method: (...args: unknown[]) => Promise<GeneratedResult>, client: unknown): (request?: unknown) => Promise<ApiResponse> {
+// The facade adds the settings of the call as its own last argument, and hands them on in the options.
+function wrapMethod(path: string, cls: Record<string, unknown>, method: (...args: unknown[]) => Promise<GeneratedResult>, client: unknown): (...args: unknown[]) => Promise<ApiResponse> {
     if (method.length !== 1 && method.length !== 2) {
         throw new ApiTestError(`Cannot wrap ${path}: the generated method declares ${method.length} parameters, and the facade expects (options) or (parameters, options). The generator may have changed its output.`);
     }
     const takesRequest = method.length === 2;
-    return (request) => callOperation(client, (options) => (takesRequest ? method.call(cls, request, options) : method.call(cls, options)));
+    return takesRequest
+        ? (request, settings) => callOperation(client, (options) => method.call(cls, request, applySettings(options, settings as CallSettings | undefined)))
+        : (settings) => callOperation(client, (options) => method.call(cls, applySettings(options, settings as CallSettings | undefined)));
 }
 
 // Defines a property that is built when it is first read, and then stays the same value.
