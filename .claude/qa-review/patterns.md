@@ -5,3 +5,9 @@ Recurring gaps in this repo. The `/qa-review` skill reads the list below as a ch
 ## Implementation Gaps
 
 - **A decision record or design doc made stale by a code change.** When the ticket says a change to a design is a change to its record (for example the call shape and decision record 0010), check that the record was updated in the same PR. Compare the return shape, the field names and the helper behavior in the record with the code and `docs/client-api.md`.
+- **A timeout or abort that fires after the response headers arrive.** The generated hey-api client reports a failed body read as `error` next to a defined `response`. Code that treats "a response is present" as "no failure" returns the error object as `data` for a non-2xx status. Check that a timeout, an abort or a dropped connection while the body is read ends in the library error for every status.
+
+## Test Gaps
+
+- **A timeout or abort test that covers only the wait for headers.** Add a test that sends part of a body and then stalls or drops the connection, for both a 2xx and a non-2xx status, and check that the call throws the library error with the correlation id and the original cause.
+- **A claim about the default client (`apitest`) with no test through it.** The unit tests build clients with `createClient`, so a statement in the docs or the PR about `apitest` (for example "it can never write to a protected environment") is not proven by them. For a safety rule such as the protected-environment guard, check that a test imports `apitest` with the variables set and shows the rule holds.
