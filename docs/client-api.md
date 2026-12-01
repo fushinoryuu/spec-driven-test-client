@@ -2,7 +2,7 @@
 
 How a call works in this library, and what it returns. The design is decision record [0010](decisions/0010-call-shape.md).
 
-This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the call shape and the helpers `expectStatus` and `expectProblem`. The correlation id and the timeouts are not built yet, and each adds its own section here when it lands.
+This page grows with the slices (see [the roadmap](ROADMAP.md#slices)). Today it covers the client (`createClient`, with the services, versions, groups and operations of the Orders service), the environment and the API key, the default `apitest` client, the correlation id and the timeouts, the call shape and the helpers `expectStatus` and `expectProblem`.
 
 ## The client
 
@@ -17,7 +17,7 @@ const order = expectStatus(201, created);
 const missing = await client.ordersService.v1.orders.getOrder({ orderId: 'unknown' });
 expect(missing.status).toBe(404);
 
-await client.ordersService.v0.operations.getVersion(); // an operation with no parameters takes no argument
+await client.ordersService.v0.operations.getVersion(); // an operation with no parameters takes no request
 ```
 
 | Part        | Comes from                                                                                            | Example                   |
@@ -45,9 +45,10 @@ The `0.1.0` package has the Orders service only:
 | `caller`    | Who the client calls as. Only `tests` is supported                                                                                                                                                         |
 | `headers`   | Sent with every request to every service                                                                                                                                                                   |
 | `fetch`     | A custom `fetch`, for a proxy or for tests                                                                                                                                                                 |
+| `timeoutMs` | How long a request may take, in milliseconds. The default is 30 seconds. See [the timeout](#correlation-id-and-timeouts)                                                                                   |
 | `variables` | Where `TEST_ENV` and the other variables are read from. The default is `process.env`. A test passes its own, so it never depends on the machine                                                            |
 
-**The request.** A call takes one object with the fields of the generated request: the path, query and header parameters and the body, by name. It is optional when every field is optional (`listProducts()`), and there is no argument for an operation with no parameters (`getVersion()`). A call returns the response of [the call shape](#the-call-shape) below, typed with the success model of the operation.
+**The request.** A call takes one object with the fields of the generated request: the path, query and header parameters and the body, by name. It is optional when every field is optional (`listProducts()`), and there is no request for an operation with no parameters (`getVersion()`). The settings of one call (`{ timeoutMs }`) are an optional last argument, after the request, and are never part of it. A call returns the response of [the call shape](#the-call-shape) below, typed with the success model of the operation.
 
 **What is a type error.** The types come from the generated modules, so the editor completes every name, and these do not compile: a missing required field (`getOrder({})`), a field that the request does not have, an unknown version (`client.ordersService.v2`), an operation of another group or version (`client.ordersService.v0.operations.getOrder`), and a service that is not in the package (`client.customersService`). There is no `latest` version, because `v0` is operational and a test names the version it exercises.
 
@@ -88,6 +89,27 @@ The provider runs for every request to a route that needs a key, so a provider t
 
 **The key never appears** in an error, a message or a failed assertion, and the library does not log request headers. A test checks the errors for the key value. The `cause` of a library error is the original error, which holds whatever the caller's own code put in it.
 
+## Correlation id and timeouts
+
+**The correlation id.** Every request carries an `x-correlation-id` header with a new UUID. The backend returns the same header, and it keeps an incoming id of 1 to 128 letters, digits and `. _ : -`, so the id of a failing test is the one to search the backend logs for. The id is in:
+
+- `ApiTestError.correlationId`, for a call with no response.
+- The failure message of `expectStatus` and `expectProblem`. The response header or the `correlationId` of a `Problem` comes first. A plain API Gateway answer has neither, so the message then shows the id the request was sent with and says so: `correlation id: 7c1e... (sent with the request, the response has none)`.
+
+An id that you set yourself in the `headers` option is kept. The library does not log requests or headers.
+
+**The timeout.** A request that is not answered in time stops, and the call throws an `ApiTestError` (`No response to GET /v1/orders/o-1: the request timed out`, with `cause.name` set to `TimeoutError`). The default is 30 seconds, a little over the 29 seconds of an API Gateway integration, so the gateway's own 503 or 504 comes back as a response before the client gives up. The time covers reading the body as well.
+
+```ts
+const client = createClient({ timeoutMs: 10_000 }); // the default of every call of this client
+
+await client.ordersService.v1.orders.getOrder({ orderId }, { timeoutMs: 2_000 }); // one call
+await client.ordersService.v0.operations.getVersion({ timeoutMs: 2_000 }); // an operation with no request
+await client.ordersService.v1.products.listProducts(undefined, { timeoutMs: 2_000 }); // an optional request left out
+```
+
+The settings of a call are the last argument and not a field of the request, so the request stays one object (decision record [0010](decisions/0010-call-shape.md)). The value is a whole number of milliseconds from 1 to 2,147,483,647, and anything else, or a setting with another name, is an `ApiTestError` before any request is sent. A timeout of the client is checked when `createClient` runs.
+
 ## The default client
 
 `apitest` is the client for the common case, built from `TEST_ENV` and the `APITEST_*` variables:
@@ -102,7 +124,7 @@ It is built when a service is first read, not when the package is imported, so a
 
 ## The call shape
 
-- **One request object in.** Path, query and header parameters and the body are named fields of one object, and the names come from the generated request type. An operation with no parameters takes no argument.
+- **One request object in.** Path, query and header parameters and the body are named fields of one object, and the names come from the generated request type. An operation with no parameters takes no request.
 - **One response object out**, for every HTTP response, success or error:
 
 | Field     | Meaning                                                                                     |
@@ -113,7 +135,7 @@ It is built when a service is first read, not when the package is imported, so a
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a 2xx whose body cannot be read. It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). Later, the protected-environment guard blocking a write throws one as well.
 
 ## Types
 
@@ -205,4 +227,4 @@ const none = await callOperation(client, (options) => Products.listProducts(unde
 
 The callback builds the parameters, so the wrapper works for both generated signatures: `(options?)` for an operation with no parameters, and `(parameters, options?)` for the others. Each generated service version has its own `client`, with its own `baseUrl`, headers, `fetch` and interceptors.
 
-To set a timeout on one call, pass a signal in the options: `{ ...options, signal: AbortSignal.timeout(5000) }`. A timeout that fires is an `ApiTestError`. Per-service timeouts as configuration come with the config and transport ticket.
+A client from `createClient` has the correlation id, the key and the timeout. A client you build as above has none of them, so to set a timeout on one call there, pass a signal in the options: `{ ...options, signal: AbortSignal.timeout(5000) }`. A timeout that fires is an `ApiTestError`.

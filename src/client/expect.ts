@@ -5,7 +5,7 @@
 
 import { describeRequest } from './errors.ts';
 import { isProblem, type Problem } from './problem.ts';
-import { requestSummaryOf, type ApiResponse } from './response.ts';
+import { requestSummaryOf, sentCorrelationIdOf, type ApiResponse } from './response.ts';
 
 // Thrown when an expectation does not hold. The message says what was expected and what the response was.
 export class ExpectationError extends Error {
@@ -91,15 +91,21 @@ function describeTarget(response: ApiResponse): string {
     return request === undefined ? '' : ` for ${describeRequest(request)}`;
 }
 
-// The correlation id and the body, as lines under the message. The correlation id is the response header, or the one in a Problem.
+// The correlation id and the body, as lines under the message. The correlation id is the response header, or the one in a Problem. A
+// response with neither (a plain API Gateway answer) falls back to the id the request was sent with, which says so.
 function describeDetails(response: ApiResponse): string {
-    return `\n  correlation id: ${correlationIdOf(response) ?? 'none'}\n  response body: ${formatBody(response.data)}`;
+    return `\n  correlation id: ${correlationIdOf(response) ?? describeSentId(response)}\n  response body: ${formatBody(response.data)}`;
 }
 
 function correlationIdOf(response: ApiResponse): string | undefined {
     const fromHeader = response.headers.get('x-correlation-id');
     if (fromHeader !== null && fromHeader !== '') return fromHeader;
     return isProblem(response.data) ? response.data.correlationId : undefined;
+}
+
+function describeSentId(response: ApiResponse): string {
+    const sent = sentCorrelationIdOf(response);
+    return sent === undefined ? 'none' : `${sent} (sent with the request, the response has none)`;
 }
 
 function formatBody(data: unknown): string {

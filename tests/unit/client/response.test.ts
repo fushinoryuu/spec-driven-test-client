@@ -258,6 +258,23 @@ describe('callOperation: no response', () => {
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
     });
 
+    it('throws the library error for an error status whose body fails part way, and does not return the failure as data', async () => {
+        const body = new ReadableStream({
+            start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"type":'));
+                controller.error(new TypeError('terminated'));
+            }
+        });
+        const client = clientWith(async () => new Response(body, { status: 500, headers: { 'content-type': 'application/json' } }));
+
+        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+
+        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error.message).toBe('The 500 response to GET /v1/orders/o-1 could not be read: terminated');
+        expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
+        expect(error.cause).toBeInstanceOf(TypeError);
+    });
+
     it('throws the library error when the call fails before a request is sent', async () => {
         const error = (await callOperation({}, () => {
             throw new Error('bad parameter');

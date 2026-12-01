@@ -64,7 +64,8 @@ The Storefront services give calls such as `apitest.customersService.v1.customer
 
 ### Call shape (decision record 0010)
 
-- **Inputs:** one request object per call. Path, query and header parameters and the body are named fields of that object, and the field names come from the generated request type. There are no positional parameters, so adding a parameter to an operation never shifts the meaning of existing arguments or breaks existing calls. An operation with no parameters takes no argument.
+- **Inputs:** one request object per call. Path, query and header parameters and the body are named fields of that object, and the field names come from the generated request type. There are no positional parameters, so adding a parameter to an operation never shifts the meaning of existing arguments or breaks existing calls. An operation with no parameters takes no request.
+- **Settings of one call:** an optional last argument, after the request, such as `{ timeoutMs: 5000 }`. It is not part of the request, so the request stays one object.
 - **Return value:** `{ ok, status, headers, data }`. The type is a union discriminated by `ok` (true for 2xx). On success `data` is the operation's success model. Otherwise `data` is the parsed error body (the shared error schema), or text or `unknown` when the body is not that shape, as with API Gateway's own responses. Reading a success field directly needs narrowing: check `ok`, or use `expectStatus`, which returns the typed body. `expect(response.status).toBe(200)` works on any response.
 - **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key), or when the protected-environment guard blocks a write.
 
@@ -109,6 +110,8 @@ await apitest.ordersService.v2.orders.getOrder({ orderId }); // business, versio
     - Done (ALP-33): one client per service version, made on first use with `createConfig` (the same options `setConfig` takes, on a new client, so two `createClient` calls share nothing). All versions of a service share its base URL.
     - Left: the environment, and the base URL override for one version (ALP-34).
 - [ ] Auth, the protected-environment guard, logging, timeouts and the warm-up hook apply to every version of a service the same way, with per-version overrides only where config sets them.
+    - Done (ALP-34): auth, the correlation id and the timeout apply to every version of a service the same way, through one interceptor on each client.
+    - Left: the guard (ALP-35), logging, the warm-up hook (slice B), and per-version overrides.
 - [ ] A clear error when a version is unknown at run time (for example a version named in a base URL override), listing the versions that exist.
     - Done (ALP-33): an unknown version is a type error.
     - Left: the run-time error, which matters once a version can come from config (ALP-34).
@@ -195,8 +198,10 @@ Real services usually use bearer tokens, not API keys. When no API key is config
 The `client` of each generated folder is the hook for a custom transport: its config takes a custom `fetch`, and `client.interceptors` has request, response and error hooks. Use them, not a fork of the runtime, because the generated folders are never edited by hand ([0003](../decisions/0003-generated-code-in-git.md)). The transport ticket confirms the exact option names against the generated runtime.
 
 - [ ] **Correlation id** header on every request, logged so a failing test can be matched to backend logs.
+    - Done (ALP-34): the header on every request (a UUID, or the one the caller set), in `ApiTestError.correlationId` and in the failure message of `expectStatus` and `expectProblem`, which falls back to the id the request was sent with when the response has none.
+    - Left: logging it, which comes with redacted logging (after slice E).
 - [ ] **Logging** of method, path, status, and duration, with auth headers and configured fields redacted. Quiet by default, verbose with an env var.
-- [ ] **Timeouts** with a sensible default and a per-call override.
+- [x] **Timeouts** with a sensible default and a per-call override. The default is 30 seconds and the override is `{ timeoutMs }` as the last argument of a call. Per-service defaults come with the warm-up hook (slice B).
 - [ ] **Retries** off by default. When enabled, retry only network errors and 502, 503, 504 on idempotent methods, with a cap, and log every retry so it never hides a real problem. The warm-up call has its own bounded retry rule (see Warm-up).
 - [ ] **Safety guard** (below) runs first in the chain.
 
@@ -206,6 +211,7 @@ Generated clients usually throw on non-2xx responses. This library does not (dec
 
 - [ ] A call returns `{ ok, status, headers, data }` for every HTTP response, success or error. It throws a library error only when there is no HTTP response: a network error, a timeout, or the protected-environment guard blocking a write.
     - Done (ALP-32, part 1): the wrapper `callOperation` returns `{ ok, status, headers, data }` and throws `ApiTestError` for a network error, a timeout or an abort. Left: the guard blocking a write (it throws the same error).
+    - Done (ALP-34): a client from `createClient` times out after 30 seconds by default, and the timeout is the library error.
 - [x] Provide `expectStatus(status, response)` and `expectProblem(response, matcher)` helpers (Phase 4 uses them). Both also accept the pending call, so `await` is optional. `expectStatus` returns the typed body, and a mismatch fails with a message that includes the request summary, status, error body, and correlation id. Asserting a 404 or 409 is one line. For a 2xx status the body is typed as the success model, and for any other status it is `unknown`, because an error body is a `Problem` only when a service made it (`expectProblem` reads it).
 - [x] The library error type for thrown failures carries the request summary and correlation id. It has no status, because there was no response.
 - [x] Cope with responses produced by API Gateway itself (a missing or invalid key returning 403, throttling returning 429). The backend customizes these to the shared error shape, but `data` must still handle a plain gateway body, typed as text or `unknown` and not as the shared error schema.
@@ -289,7 +295,9 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Implement the warm-up hook and the stage manifest loader.
 - [ ] Stretch: implement automatic bearer token acquisition and refresh (see the stretch section above).
 - [ ] Implement the transport wrapper with correlation id, logging, timeout, optional retry, and the guard.
-- [x] Implement the facade with mapped types and call normalization, and a typed `createClient` for custom setups. (`createClient` takes the base URLs, headers and a `fetch`. The environment selection and the default `apitest` export come with the config ticket.)
+    - Done (ALP-34): the correlation id and the timeout, in `src/client/transport.ts`, with the auth step.
+    - Left: logging and retries (after slice E), and the guard (ALP-35).
+- [x] Implement the facade with mapped types and call normalization, and a typed `createClient` for custom setups. (`createClient` took the base URLs, headers and a `fetch` in ALP-33. The environment selection and the default `apitest` export came with ALP-34.)
 - [ ] Add the version segment (every Storefront service is versioned) and the per-version spec version check. Decision record 0013 is written in Phase 2.
     - Done (ALP-33): the version segment. Left: the per-version spec version check (slice C).
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
@@ -298,6 +306,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
     - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
+    - Done (ALP-34, part 2): the correlation id on every request, the timeout (default, per client and per call, and a bad value), the id in the library error and in the failure message, and the per-call settings types.
     - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `apitest.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.

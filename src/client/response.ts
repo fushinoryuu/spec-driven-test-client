@@ -36,6 +36,13 @@ export function requestSummaryOf(response: ApiResponse<unknown>): RequestSummary
     return summaries.get(response);
 }
 
+// The correlation id the request was sent with, kept the same way. A response made by API Gateway itself can have none of its own.
+const sentCorrelationIds = new WeakMap<object, string>();
+
+export function sentCorrelationIdOf(response: ApiResponse<unknown>): string | undefined {
+    return sentCorrelationIds.get(response);
+}
+
 // Calls a generated static method through the given client and returns the normalized response.
 //
 //     const response = await callOperation(client, (options) => Orders.getOrder({ orderId }, options));
@@ -62,13 +69,16 @@ export async function callOperation<TClient, TResult extends GeneratedResult>(cl
         throw new ApiTestError(`No response to ${describeRequest(summary)}: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
     }
 
-    // A 2xx whose body the client could not read (not valid JSON, for example) has an `error` and no `data`. There is nothing true to return.
-    if (response.ok && error !== undefined) {
+    // A response whose body the client could not read has an `error` that says why, and there is nothing true to return. For a 2xx it is any
+    // `error` (the body was not valid JSON, for example). For another status the client puts the parsed body in `error`, which is never an
+    // `Error`, so an `Error` there means the read itself failed: a timeout or a dropped connection part way through the body.
+    if (response.ok ? error !== undefined : error instanceof Error) {
         throw new ApiTestError(`The ${response.status} response to ${describeRequest(summary)} could not be read: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
     }
 
     const normalized = { ok: response.ok, status: response.status, headers: response.headers, data: response.ok ? result.data : error } as ApiResponse<SuccessData<TResult>>;
     if (summary !== undefined) summaries.set(normalized, summary);
+    if (correlationId !== undefined) sentCorrelationIds.set(normalized, correlationId);
     return normalized;
 }
 
