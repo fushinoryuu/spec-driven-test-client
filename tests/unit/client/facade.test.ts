@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ApiTestError, createClient, expectStatus, type ApiClient, type ApiResponse } from '../../../src/client/index.ts';
+import { ApiTestError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse } from '../../../src/client/index.ts';
 import { createFacade } from '../../../src/client/facade.ts';
 import { services, version, type ServiceVersion } from '../../../src/client/services.ts';
 import * as ordersRuntime from '../../../src/generated/orders-service-v1/client/index.ts';
@@ -50,7 +50,7 @@ describe('the types of the client', () => {
     const noRequest = (async () => {
         throw new Error('A type test sent a request.');
     }) as unknown as Fetch;
-    const client = createClient({ baseUrls: { ordersService: BASE_URL }, fetch: noRequest });
+    const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch: noRequest });
 
     it('offers the services, the versions, the groups and the operations of the registry, and nothing else', () => {
         expectTypeOf<keyof ApiClient>().toEqualTypeOf<'ordersService'>();
@@ -136,13 +136,13 @@ describe('a call through the client', () => {
         { name: 'getHealth', run: (c: ApiClient) => c.ordersService.v0.operations.getHealth(), method: 'GET', url: `${BASE_URL}/v0/health` }
     ])('$name reaches its own path', async ({ run, method, url }) => {
         const { fetch, seen } = recordingFetch();
-        await run(createClient({ baseUrls: { ordersService: BASE_URL }, fetch }));
+        await run(createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch }));
         expect(seen.map(({ method, url }) => ({ method, url }))).toEqual([{ method, url }]);
     });
 
     it('sends the header and the body of createOrder', async () => {
         const { fetch, seen } = recordingFetch(() => json(201, ORDER));
-        const client = createClient({ baseUrls: { ordersService: BASE_URL }, fetch });
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch });
         const body: CreateOrder = { customerId: 'c-1', items: [{ productId: 'p-1', quantity: 2 }] };
 
         const order = expectStatus(201, await client.ordersService.v1.orders.createOrder({ 'Idempotency-Key': 'key-1', createOrder: body }));
@@ -158,7 +158,7 @@ describe('a call through the client', () => {
 
     it('sends the headers of the client on every request, to every version', async () => {
         const { fetch, seen } = recordingFetch();
-        const client = createClient({ baseUrls: { ordersService: BASE_URL }, headers: { 'x-api-key': 'test-key' }, fetch });
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, headers: { 'x-api-key': 'test-key' }, fetch });
 
         await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
         await client.ordersService.v0.operations.getVersion();
@@ -168,7 +168,7 @@ describe('a call through the client', () => {
 
     it('returns an HTTP error status as a response, and does not throw', async () => {
         const { fetch } = recordingFetch(() => json(404, NOT_FOUND));
-        const client = createClient({ baseUrls: { ordersService: BASE_URL }, fetch });
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch });
 
         const response = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
@@ -179,7 +179,7 @@ describe('a call through the client', () => {
         const fetch = (async () => {
             throw new TypeError('fetch failed');
         }) as unknown as Fetch;
-        const client = createClient({ baseUrls: { ordersService: BASE_URL }, fetch });
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch });
 
         const error = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((reason: unknown) => reason);
 
@@ -189,7 +189,7 @@ describe('a call through the client', () => {
 
     it('works with the helpers, on the response and on the pending call', async () => {
         const { fetch } = recordingFetch(() => json(200, ORDER));
-        const client = createClient({ baseUrls: { ordersService: BASE_URL }, fetch });
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL }, fetch });
 
         expect(expectStatus(200, await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }))).toEqual(ORDER);
         expect(await expectStatus(200, client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }))).toEqual(ORDER);
@@ -198,8 +198,8 @@ describe('a call through the client', () => {
     it('does not share a base URL or a client between two clients', async () => {
         const first = recordingFetch();
         const second = recordingFetch();
-        const a = createClient({ baseUrls: { ordersService: 'http://first.test' }, fetch: first.fetch });
-        const b = createClient({ baseUrls: { ordersService: 'http://second.test' }, fetch: second.fetch });
+        const a = createClient({ auth: noAuth, baseUrls: { ordersService: 'http://first.test' }, fetch: first.fetch });
+        const b = createClient({ auth: noAuth, baseUrls: { ordersService: 'http://second.test' }, fetch: second.fetch });
 
         await a.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
         await b.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
@@ -209,7 +209,7 @@ describe('a call through the client', () => {
     });
 
     it('fails with a clear error when the service has no base URL', () => {
-        const client = createClient({ baseUrls: {} });
+        const client = createClient({ auth: noAuth, baseUrls: {} });
 
         const error = (() => {
             try {
@@ -419,7 +419,7 @@ describe('an operation that the facade has not seen before', () => {
 describe('the generated modules of the registry', () => {
     // Every static method of every class of every registered module must be in the facade, with no list of names in the library.
     it('has every static method of every class as an operation', () => {
-        const client = createClient({ baseUrls: { ordersService: BASE_URL } }) as unknown as Record<string, Record<string, Record<string, Record<string, unknown>>>>;
+        const client = createClient({ auth: noAuth, baseUrls: { ordersService: BASE_URL } }) as unknown as Record<string, Record<string, Record<string, Record<string, unknown>>>>;
         const seen: string[] = [];
 
         for (const [service, versions] of Object.entries(services)) {

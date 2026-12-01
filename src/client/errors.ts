@@ -1,5 +1,5 @@
 // The error the library throws when a call has no HTTP response: a network error, a timeout, an abort, or (later) the protected-environment
-// guard blocking a write. It is also thrown before any request when the client is set up wrongly, such as a service with no base URL. An HTTP error status is never thrown, it comes back as a response (decision record 0010).
+// guard blocking a write. It is also thrown before any request when the client is set up wrongly, such as an unknown environment, a service with no base URL or a missing API key. An HTTP error status is never thrown, it comes back as a response (decision record 0010).
 //
 // It has no status, because there was no response. It never carries a header or a key: the request summary is the method and the path
 // without the query string, and the correlation id is the one the request was sent with.
