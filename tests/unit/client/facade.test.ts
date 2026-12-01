@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { ApiTestError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse, type CallSettings } from '../../../src/client/index.ts';
+import { TestClientError, createClient, expectStatus, noAuth, type ApiClient, type ApiResponse, type CallSettings } from '../../../src/client/index.ts';
 import { createFacade } from '../../../src/client/facade.ts';
 import { services, version, type ServiceVersion } from '../../../src/client/services.ts';
 import * as ordersRuntime from '../../../src/generated/orders-service-v1/client/index.ts';
@@ -195,8 +195,8 @@ describe('a call through the client', () => {
 
         const error = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((reason: unknown) => reason);
 
-        expect(error).toBeInstanceOf(ApiTestError);
-        expect((error as ApiTestError).request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
+        expect(error).toBeInstanceOf(TestClientError);
+        expect((error as TestClientError).request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
     });
 
     it('works with the helpers, on the response and on the pending call', async () => {
@@ -231,9 +231,9 @@ describe('a call through the client', () => {
             }
         })();
 
-        expect(error).toBeInstanceOf(ApiTestError);
-        expect((error as ApiTestError).message).toContain('No base URL for ordersService');
-        expect((error as ApiTestError).message).toContain('baseUrls.ordersService');
+        expect(error).toBeInstanceOf(TestClientError);
+        expect((error as TestClientError).message).toContain('No base URL for ordersService');
+        expect((error as TestClientError).message).toContain('baseUrls.ordersService');
     });
 });
 

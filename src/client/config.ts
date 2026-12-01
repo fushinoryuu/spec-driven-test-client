@@ -8,7 +8,7 @@
 // Every error here names a variable and never prints a value, because a URL can carry credentials.
 
 import { environments, STAGES, stageSettings, type Stage } from '../../config/environments.ts';
-import { ApiTestError } from './errors.ts';
+import { TestClientError } from './errors.ts';
 
 // Who the client calls as. `admin` is slice D, and `services` is never supported: the library never loads that key.
 export type Caller = 'tests';
@@ -24,7 +24,7 @@ export function selectStage(env: string | undefined, variables: Variables): Stag
     const fromVariable = variables[STAGE_VARIABLE];
     const [value, source] = env !== undefined ? [env, 'the env option'] : fromVariable !== undefined && fromVariable !== '' ? [fromVariable, STAGE_VARIABLE] : [DEFAULT_STAGE, 'the default'];
     if (!isStage(value)) {
-        throw new ApiTestError(`Unknown environment "${value}" (from ${source}). The environments are ${STAGES.join(', ')}. Pass { env } to createClient, or set ${STAGE_VARIABLE}.`);
+        throw new TestClientError(`Unknown environment "${value}" (from ${source}). The environments are ${STAGES.join(', ')}. Pass { env } to createClient, or set ${STAGE_VARIABLE}.`);
     }
     return value;
 }
@@ -35,8 +35,8 @@ export function isProtected(stage: Stage): boolean {
 
 export function checkCaller(caller: string | undefined): Caller {
     if (caller === undefined || caller === 'tests') return 'tests';
-    if (caller === 'services') throw new ApiTestError('The "services" caller is not supported, and the library never loads that key. Use "tests".');
-    throw new ApiTestError(`The "${caller}" caller is not supported yet. The only caller is "tests".`);
+    if (caller === 'services') throw new TestClientError('The "services" caller is not supported, and the library never loads that key. Use "tests".');
+    throw new TestClientError(`The "${caller}" caller is not supported yet. The only caller is "tests".`);
 }
 
 // The variable that holds the API key of a caller on a stage, for example `TESTCLIENT_DEV_TESTS_API_KEY`.
@@ -66,7 +66,7 @@ export function resolveBaseUrl(stage: Stage, service: string, variables: Variabl
 
     const withUrl = STAGES.filter((other) => (environments[other][specName(service)] ?? '') !== '');
     const hint = withUrl.length === 0 ? '' : ` ${service} has a URL in config/environments.ts for ${withUrl.join(', ')}.`;
-    throw new ApiTestError(`No base URL for ${service} in the ${stage} environment. Set ${variable} (for example ${variable}=http://localhost:4011), or pass baseUrls.${service} to createClient.${hint}`);
+    throw new TestClientError(`No base URL for ${service} in the ${stage} environment. Set ${variable} (for example ${variable}=http://localhost:4011), or pass baseUrls.${service} to createClient.${hint}`);
 }
 
 // A base URL has no version and no trailing slash, because every route in a spec starts with `/v0` or `/v1`.
@@ -75,10 +75,10 @@ export function normalizeBaseUrl(value: string, source: string): string {
     try {
         url = new URL(value);
     } catch {
-        throw new ApiTestError(`The base URL from ${source} is not a URL. It must start with http:// or https://.`);
+        throw new TestClientError(`The base URL from ${source} is not a URL. It must start with http:// or https://.`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-        throw new ApiTestError(`The base URL from ${source} is not an http or https URL.`);
+        throw new TestClientError(`The base URL from ${source} is not an http or https URL.`);
     }
     return value.replace(/\/+$/, '');
 }

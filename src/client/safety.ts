@@ -14,7 +14,7 @@
 
 import type { Stage } from '../../config/environments.ts';
 import { isProtected, type Variables } from './config.ts';
-import { ApiTestError } from './errors.ts';
+import { TestClientError } from './errors.ts';
 
 export const ALLOW_PROTECTED_WRITES_VARIABLE = 'TESTCLIENT_ALLOW_PROTECTED_WRITES';
 
@@ -33,7 +33,7 @@ export type GuardOptions = {
 // A JavaScript caller can pass anything, and `'false'` is truthy, so the option must be a boolean.
 export function checkAllowProtectedWrites(value: unknown): boolean {
     if (value === undefined) return false;
-    if (typeof value !== 'boolean') throw new ApiTestError('allowProtectedWrites must be true or false.');
+    if (typeof value !== 'boolean') throw new TestClientError('allowProtectedWrites must be true or false.');
     return value;
 }
 
@@ -54,7 +54,7 @@ export function createGuard({ stage, allowProtectedWrites, variables }: GuardOpt
         }
 
         const missing = [...(variableSet ? [] : [`set ${ALLOW_PROTECTED_WRITES_VARIABLE}=1`]), ...(allowProtectedWrites ? [] : ['pass { allowProtectedWrites: true } to createClient'])];
-        throw new ApiTestError(
+        throw new TestClientError(
             `Blocked ${method} ${path}: the ${stage} environment is protected and allows only ${SAFE_METHODS.join(', ')}. No request was sent. ` +
                 `To write there on purpose, both are needed: set ${ALLOW_PROTECTED_WRITES_VARIABLE}=1, and pass { allowProtectedWrites: true } to createClient. Still to do: ${missing.join(' and ')}.`,
             { request: { method, path } }

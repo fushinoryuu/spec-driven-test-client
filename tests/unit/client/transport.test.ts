@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ApiTestError, CORRELATION_ID_HEADER, DEFAULT_TIMEOUT_MS, createClient, expectStatus, noAuth, type CallSettings, type CreateClientOptions } from '../../../src/client/index.ts';
+import { TestClientError, CORRELATION_ID_HEADER, DEFAULT_TIMEOUT_MS, createClient, expectStatus, noAuth, type CallSettings, type CreateClientOptions } from '../../../src/client/index.ts';
 import { MAX_TIMEOUT_MS } from '../../../src/client/transport.ts';
 
 // These tests use the real generated Orders clients with a fake `fetch`, so nothing touches the network. The fake honors the abort signal of
@@ -71,9 +71,9 @@ describe('the correlation id', () => {
         });
         const client = createClient({ ...BASE, fetch });
 
-        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.correlationId).toBe(requests[0].headers.get('x-correlation-id'));
         expect(error.correlationId).toBeDefined();
     });
@@ -107,9 +107,9 @@ describe('the timeout', () => {
         const { requests, fetch } = recorder(500);
         const client = createClient({ ...BASE, fetch, timeoutMs: 20 });
 
-        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request timed out');
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
         expect(error.correlationId).toBe(requests[0].headers.get('x-correlation-id'));
@@ -132,7 +132,7 @@ describe('the timeout', () => {
         const started = Date.now();
         const error = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }, { timeoutMs: 20 }).catch((caught: unknown) => caught);
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(Date.now() - started).toBeLessThan(2000);
     });
 
@@ -144,7 +144,7 @@ describe('the timeout', () => {
         const fast = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught);
 
         expect(slow.status).toBe(200);
-        expect(fast).toBeInstanceOf(ApiTestError);
+        expect(fast).toBeInstanceOf(TestClientError);
     });
 
     it('is the first argument of an operation with no request, and the second after an optional request', async () => {
@@ -154,8 +154,8 @@ describe('the timeout', () => {
         const noRequest = await client.ordersService.v0.operations.getVersion({ timeoutMs: 20 }).catch((caught: unknown) => caught);
         const optionalRequest = await client.ordersService.v1.products.listProducts(undefined, { timeoutMs: 20 }).catch((caught: unknown) => caught);
 
-        expect(noRequest).toBeInstanceOf(ApiTestError);
-        expect(optionalRequest).toBeInstanceOf(ApiTestError);
+        expect(noRequest).toBeInstanceOf(TestClientError);
+        expect(optionalRequest).toBeInstanceOf(TestClientError);
     });
 
     it('applies to every version of a service', async () => {
@@ -165,8 +165,8 @@ describe('the timeout', () => {
         const v0 = await client.ordersService.v0.operations.getHealth().catch((caught: unknown) => caught);
         const v1 = await client.ordersService.v1.products.listProducts().catch((caught: unknown) => caught);
 
-        expect(v0).toBeInstanceOf(ApiTestError);
-        expect(v1).toBeInstanceOf(ApiTestError);
+        expect(v0).toBeInstanceOf(TestClientError);
+        expect(v1).toBeInstanceOf(TestClientError);
     });
 
     it('keeps the method, the headers and the body of the request it copies', async () => {
@@ -190,7 +190,7 @@ describe('the timeout', () => {
         for (const timeoutMs of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, MAX_TIMEOUT_MS + 1, '5000' as unknown as number]) {
             expect(() => createClient({ ...BASE, fetch, timeoutMs }), String(timeoutMs)).toThrow('timeoutMs must be a whole number of milliseconds from 1 to 2147483647.');
             const error = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }, { timeoutMs }).catch((caught: unknown) => caught);
-            expect(error, String(timeoutMs)).toBeInstanceOf(ApiTestError);
+            expect(error, String(timeoutMs)).toBeInstanceOf(TestClientError);
         }
         expect(() => createClient({ ...BASE, fetch, timeoutMs: MAX_TIMEOUT_MS })).not.toThrow();
         expect(requests).toEqual([]);
@@ -201,12 +201,12 @@ describe('the timeout', () => {
         const client = createClient({ ...BASE, fetch });
         const typo = { timeout: 5 } as unknown as CallSettings;
 
-        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }, typo).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }, typo).catch((caught: unknown) => caught)) as TestClientError;
         const notAnObject = await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }, 5000 as unknown as CallSettings).catch((caught: unknown) => caught);
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('Unknown call setting "timeout". The only setting is timeoutMs.');
-        expect(notAnObject).toBeInstanceOf(ApiTestError);
+        expect(notAnObject).toBeInstanceOf(TestClientError);
         expect(requests).toEqual([]);
     });
 });
@@ -229,9 +229,9 @@ describe('the timeout while the body is read', () => {
     it('fails a 2xx response with the library error and the correlation id', async () => {
         const client = createClient({ ...BASE, fetch: stalledBody(200), timeoutMs: 20 });
 
-        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('The 200 response to GET /v1/orders/o-1 could not be read: the request timed out');
         expect(error.correlationId).toBeDefined();
         expect((error.cause as Error).name).toBe('TimeoutError');
@@ -240,9 +240,9 @@ describe('the timeout while the body is read', () => {
     it('fails a response with an error status with the library error, and does not return the timeout as its data', async () => {
         const client = createClient({ ...BASE, fetch: stalledBody(500), timeoutMs: 20 });
 
-        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.getOrder({ orderId: 'o-1' }).catch((caught: unknown) => caught)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('The 500 response to GET /v1/orders/o-1 could not be read: the request timed out');
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
         expect(error.correlationId).toBeDefined();

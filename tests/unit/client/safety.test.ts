@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { ALLOW_PROTECTED_WRITES_VARIABLE, ApiTestError, createClient, noAuth, type CreateClientOptions } from '../../../src/client/index.ts';
+import { ALLOW_PROTECTED_WRITES_VARIABLE, TestClientError, createClient, noAuth, type CreateClientOptions } from '../../../src/client/index.ts';
 import { createGuard } from '../../../src/client/safety.ts';
 
 // These tests use the real generated Orders clients with a fake `fetch`, so nothing touches the network. The guard works on the stage, so
@@ -44,10 +44,10 @@ describe('a protected environment', () => {
     it('blocks a POST before any network call, with the library error that names the stage and how to unlock', async () => {
         const { client, requests } = clientFor('prod');
 
-        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as TestClientError;
 
         expect(requests).toHaveLength(0);
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.request).toEqual({ method: 'POST', path: '/v1/orders' });
         expect(error.message).toContain('Blocked POST /v1/orders');
         expect(error.message).toContain('the prod environment is protected');
@@ -102,7 +102,7 @@ describe('a protected environment', () => {
             try {
                 guard(request);
             } catch (caught) {
-                return caught as ApiTestError;
+                return caught as TestClientError;
             }
             throw new Error('the guard did not throw');
         })();
@@ -128,7 +128,7 @@ describe('the unlock of writes to a protected environment', () => {
     it('blocks a write with the variable alone, and says that the option is missing', async () => {
         const { client, requests } = clientFor('prod', { variables: UNLOCK });
 
-        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as TestClientError;
 
         expect(requests).toHaveLength(0);
         expect(error.message).toContain('Still to do: pass { allowProtectedWrites: true } to createClient.');
@@ -137,7 +137,7 @@ describe('the unlock of writes to a protected environment', () => {
     it('blocks a write with the option alone, and says that the variable is missing', async () => {
         const { client, requests } = clientFor('prod', { allowProtectedWrites: true });
 
-        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as ApiTestError;
+        const error = (await client.ordersService.v1.orders.createOrder(newOrder).catch((caught: unknown) => caught)) as TestClientError;
 
         expect(requests).toHaveLength(0);
         expect(error.message).toContain(`Still to do: set ${ALLOW_PROTECTED_WRITES_VARIABLE}=1.`);
@@ -179,7 +179,7 @@ describe('the unlock of writes to a protected environment', () => {
     });
 
     it('checks the option when the client is made, so a string is not taken for true', () => {
-        expect(() => createClient({ env: 'prod', variables: {}, allowProtectedWrites: 'false' as unknown as boolean })).toThrow(new ApiTestError('allowProtectedWrites must be true or false.'));
+        expect(() => createClient({ env: 'prod', variables: {}, allowProtectedWrites: 'false' as unknown as boolean })).toThrow(new TestClientError('allowProtectedWrites must be true or false.'));
     });
 });
 
