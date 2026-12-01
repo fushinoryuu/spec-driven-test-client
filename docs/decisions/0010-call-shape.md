@@ -22,7 +22,7 @@ Option 3.
 
 - **Inputs:** one request object per call. Path, query and header parameters and the body are named fields of that object, and the field names come from the generated request type. There are no positional parameters. An operation with no parameters takes no argument.
 - **Return value:** `{ ok, status, headers, data }`, typed as a union discriminated by `ok` (true for 2xx). On success, `data` is the operation's success model. Otherwise `data` is the parsed error body (the shared error schema), or text or `unknown` when the body is not that shape, as with API Gateway's own responses. Reading a success field needs narrowing: check `ok`, or use `expectStatus`, which returns the typed body for a 2xx status (for any other status the body is `unknown`, and `expectProblem` reads it as a `Problem`). `expect(response.status).toBe(200)` works on any response.
-- **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (a service with no base URL), or when the protected-environment guard blocks a write. That error carries the request summary and correlation id, and has no status.
+- **Failures:** HTTP error statuses do not throw. A library error is thrown only when there is no HTTP response (a network error or a timeout), when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key), or when the protected-environment guard blocks a write. That error carries the request summary and correlation id, and has no status.
 
 ```ts
 const found = await apitest.customersService.v1.customers.getCustomer({ customerId });

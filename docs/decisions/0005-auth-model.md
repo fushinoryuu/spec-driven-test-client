@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-30
+- Updated: 2026-11-30 (ALP-34). The provider runs only for a route that needs a key, and the default reads the `tests` key when it is first needed.
 
 ## Context
 
@@ -28,4 +29,6 @@ Automatic bearer token acquisition and refresh (OAuth2 client credentials) is a 
 - The baseline needs no identity provider and costs nothing.
 - Redaction of auth headers needs unit tests (Phase 3).
 - The stretch goal fits the same provider interface. If a real identity provider is ever used, which one is a backend decision, recorded in decision record 0009 (written only if the stretch goal is pursued).
+- The provider runs in a request interceptor of each generated client, and only for a route whose generated call lists a security scheme (`security`). The open `v0` routes never carry a key. Its context is `{ stage, caller, service }`, so a provider can vary by stage or service.
+- The default provider reads `APITEST_<STAGE>_TESTS_API_KEY` when a route first needs it. A missing or empty key is a library error that names the variable and never a value, and it stops the call before any request. `noAuth` is the only way to send no credentials.
 - Provider selection is explicit: when nothing is configured, startup fails with a message listing what is missing. The library never silently sends no credentials, unless the provider is set to `none`.

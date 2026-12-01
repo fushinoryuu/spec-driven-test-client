@@ -120,6 +120,16 @@ npm run check-stage -- dev --warmup
 
 The script uses plain `fetch`. It does not need the generated clients.
 
+## Environment variables
+
+The client reads these from the process environment. The full rules are in [docs/client-api.md](docs/client-api.md#environments-and-the-api-key).
+
+| Variable                             | Meaning                                                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `TEST_ENV`                           | The environment: `dev` (the default), `prod` or `local` (the mocks)                                                            |
+| `APITEST_<STAGE>_<SERVICE>_BASE_URL` | The base URL of a service on a stage, such as `APITEST_DEV_ORDERS_SERVICE_BASE_URL`. It wins over `config/environments.ts`     |
+| `APITEST_<STAGE>_TESTS_API_KEY`      | The `tests` API key of a stage, such as `APITEST_DEV_TESTS_API_KEY`. The mocks accept any non-empty value. It is never printed |
+
 ## Local mocks
 
 `npm run mock` starts a mock of each Storefront service on `127.0.0.1` (ports 4010 to 4012), built from the specs in `specs/`. Each serves the `v0` and the `v1` paths of its service from one base URL and answers with the examples written in the spec, so it needs no AWS account and a changed spec changes the answers with no code change. `npm run check-stage -- local` checks them like a deployed stage.
