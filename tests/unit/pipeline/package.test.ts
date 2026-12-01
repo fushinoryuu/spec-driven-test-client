@@ -1,7 +1,8 @@
+import { execFile } from 'node:child_process';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { build } from '../../../scripts/build.ts';
 import { checkPackedFiles, packedFiles, registeredFolders } from '../../../scripts/check-package.ts';
 import { ROOT } from './helpers.ts';
 
@@ -9,6 +10,7 @@ import { ROOT } from './helpers.ts';
 // project is `npm run check:package`, which CI runs as its own step. A build and a pack take a few seconds, so the timeouts are long.
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
+const run = promisify(execFile);
 const ORDERS = ['orders-service-v0', 'orders-service-v1'];
 const GOOD = ['package.json', 'LICENSE', 'README.md', 'dist/src/index.js', 'dist/src/index.d.ts', 'dist/config/environments.js', ...ORDERS.map((folder) => `dist/src/generated/${folder}/index.js`)];
 
@@ -23,7 +25,7 @@ describe('checkPackedFiles', () => {
         ['.env.example'],
         ['specs/orders-service-v1.yaml'],
         ['tests/unit/client/facade.test.ts'],
-        ['scripts/build.ts'],
+        ['scripts/check-package.ts'],
         ['spikes/generator/README.md'],
         ['demo/script.md'],
         ['docs/publishing.md'],
@@ -61,7 +63,7 @@ describe('the package of this repository', () => {
         // A file that no source produces must not survive a build.
         await mkdir(path.join(ROOT, 'dist'), { recursive: true });
         await writeFile(path.join(ROOT, 'dist', 'stale.js'), '');
-        await build(ROOT);
+        await run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: ROOT, shell: process.platform === 'win32' });
     });
 
     it('removes what an older build left behind', async () => {

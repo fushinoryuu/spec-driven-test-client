@@ -15,7 +15,7 @@ How the package is built and checked before it is published. Nothing here publis
 
 ## The build
 
-`npm run build` removes `dist/` and runs `tsc -p tsconfig.build.json` ([scripts/build.ts](../scripts/build.ts)). It is plain `tsc`, with no bundler, so what runs in a consumer's project is the code of this repository, file for file.
+`npm run build` runs `npm run clean`, which removes `dist/`, and then `tsc -p tsconfig.build.json`. It is plain `tsc`, with no bundler, so what runs in a consumer's project is the code of this repository, file for file. The clean step uses `fs.rmSync` from Node, so it needs no package and works on every system. It matters because `tsc` never removes a file that no source produces any more, and that file would go into the tarball. `tsc --build` is not used: it writes a `tsbuildinfo` file into `dist/`, and a build that starts from nothing has no use for it.
 
 - **Entry point.** `tsconfig.build.json` lists only `src/index.ts` as a file. `tsc` writes what that file reaches, which is the facade, the registry and the generated clients that the registry imports. A file that nothing reaches is not built.
 - **The `.ts` imports.** The source imports its own files with the `.ts` ending, because Node runs the repository directly (CLAUDE.md). `rewriteRelativeImportExtensions` makes `tsc` write them as `.js` in the output and in the declarations. The generated code already imports with `.js`, so the two meet in `dist/`. The other choices were a bundler, which hides the file layout, and writing `.js` in the source, which Node cannot run without a build step.
@@ -27,7 +27,7 @@ How the package is built and checked before it is published. Nothing here publis
 
 `npm run check:package` ([scripts/check-package.ts](../scripts/check-package.ts)) runs in CI after the tests. It does what a person who installs the package does:
 
-1. Builds `dist/`.
+1. Runs `npm run build`.
 2. Lists the files that `npm pack` would put in the tarball and refuses any file that is not built `.js` or `.d.ts` in `dist/`, `package.json`, `LICENSE` or `README.md`. So source, tests, scripts, specs, `spikes/`, `demo/`, `docs/`, `.env` files, `TODO.md`, coverage output, maps and scratch folders are all refused. A generated client of a service that the registry does not list is refused too.
 3. Packs the tarball into a temporary folder and installs it into an empty project outside the repository.
 4. Typechecks a file in that project that calls `testclient.ordersService.v0.operations.getVersion()`. The project has no `@types/node` and the declaration files are checked (`skipLibCheck` is off).

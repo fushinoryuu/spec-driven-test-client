@@ -1,6 +1,6 @@
 // The check of the package, run with `npm run check:package` and in CI. It does what a person who installs the package does:
 //
-//   1. builds `dist/` (scripts/build.ts),
+//   1. builds `dist/` (`npm run build`),
 //   2. packs the tarball and checks the list of files in it,
 //   3. installs the tarball into an empty project outside this repository,
 //   4. typechecks one call there, with no `@types/node` and with the declaration files checked, and
@@ -16,7 +16,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { build, BuildError } from './build.ts';
 
 const run = promisify(execFile);
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -107,12 +106,7 @@ const CONSUMER_TSCONFIG = {
 export async function checkPackage(root: string): Promise<{ files: string[] }> {
     const work = await mkdtemp(path.join(tmpdir(), 'check-package-'));
     try {
-        try {
-            await build(root);
-        } catch (cause) {
-            if (cause instanceof BuildError) throw new CheckPackageError(cause.message, { cause });
-            throw cause;
-        }
+        await step('build', NPM, ['run', 'build'], root);
 
         const files = await packedFiles(root);
         const problems = checkPackedFiles(files, await registeredFolders(root));
@@ -143,7 +137,7 @@ async function step(name: string, command: string, args: string[], cwd: string):
         await run(command, args, { cwd, shell: command === NPM && process.platform === 'win32' });
     } catch (cause) {
         const failed = cause as { stdout?: string; stderr?: string };
-        throw new CheckPackageError(`The ${name} step failed in the empty project:\n${failed.stdout ?? ''}${failed.stderr ?? ''}`.trimEnd(), { cause });
+        throw new CheckPackageError(`The ${name} step failed:\n${failed.stdout ?? ''}${failed.stderr ?? ''}`.trimEnd(), { cause });
     }
 }
 
