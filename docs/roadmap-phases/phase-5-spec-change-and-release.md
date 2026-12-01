@@ -88,7 +88,7 @@ This document is the detailed task list. The work is built in slices that follow
 The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in slice A (Phase 3 tasks). This task finishes the release path.
 
 - [ ] Check that `npm run check:package` (ALP-37) still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
-- [ ] Release workflow: on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
+- [ ] Release workflow (`release.yml` exists since ALP-38: a `v<version>` tag on `main` publishes the version set by hand in `package.json`, after the same checks as CI and the tarball check): on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
 - [ ] The release fails when the tag, `package.json` and the changelog entry disagree.
 - [ ] The step-by-step release instructions in `docs/publishing.md` (from Phase 3) are updated for the automated flow.
 

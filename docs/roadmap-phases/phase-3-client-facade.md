@@ -281,16 +281,19 @@ Integration tests that can point at any environment need a seatbelt.
 The package is published from slice A, as `0.x` versions, so publishing is exercised long before v1.0.0 and the backend project can adopt the package as soon as the services it tests are deployed. Phase 5 adds the spec-diff version rules, the changelog and the example consumer on top of this.
 
 - [x] Build to a `dist/` folder with type declarations, including the generated clients of the registered services. Choose a build tool you can explain (plain `tsc` or a bundler such as tsup). `package.json` `exports` for the main entry. The `./testing` subpath and the `vitest` peer dependency arrive with the helpers in Phase 4. (ALP-37: plain `tsc`, `tsconfig.build.json`, `rewriteRelativeImportExtensions`, see [docs/publishing.md](../publishing.md).)
-- [ ] Confirm the registry in decision record 0006 (public npm or GitHub Packages), checking name availability, install friction, provenance support and cost at that time, and set the record's status to Accepted. Remove `"private": true` only in the pull request that does the first publish.
+- [x] Confirm the registry in decision record 0006 (public npm or GitHub Packages), checking name availability, install friction, provenance support and cost at that time, and set the record's status to Accepted. Remove `"private": true` only in the pull request that does the first publish. (ALP-38: the record is Accepted with the facts of 2026-12-01, `"private": true` is removed and `package.json` is at `0.1.0`.)
 - [ ] Release workflow (`release.yml`): started by hand or by a tag, it builds, runs lint, format check, typecheck, the unit tests and `generate:check`, then publishes with provenance if the registry supports it. Registry credentials are repository secrets, never in files.
+    - Done (ALP-38): `.github/workflows/release.yml` and `scripts/check-release.ts`, with unit tests. A tag publishes only if it is `v` and the version in `package.json` and is on `main`. A run by hand on a branch, and a pull request that changes the workflow, end with `npm publish --dry-run`. The token is the repository secret `NPM_TOKEN`, given to the publish step alone.
+    - Left: the first run on a real tag (the maintainer adds the secret and runs the publish).
 - [ ] Versions are `0.x.y`, set by hand in `package.json` and tagged. While the version is `0.x`, a breaking change may come in a minor version. Write the GitHub release notes by hand until Phase 5 generates them from the changelog.
+    - Done (ALP-38): `package.json` is at `0.1.0`, and `docs/publishing.md` has the steps and the tag rule.
+    - Left: the GitHub release notes of `0.1.0`, after the publish.
 - [ ] Dry run first: `npm pack` and inspect the tarball before the first real publish. It must hold built output and type declarations, with no secrets, `.env` files, `TODO.md`, test output, scratch folders or generator inputs. Published versions cannot be fully taken back.
     - Done (ALP-37): the script and the unit test that list the files of `npm pack --dry-run` and refuse anything but built output, declarations, `package.json`, the license and the README, and the clients of unregistered services.
-    - Left: the dry run by hand before the first real publish (the publish ticket).
+    - Done (ALP-38): the workflow ends with `npm publish --dry-run` on a branch, and `docs/publishing.md` says what to look for in the tarball.
+    - Left: the maintainer's look at the tarball before the first real publish.
 - [x] A check that the packed tarball works from outside the repository: install it into an empty project and typecheck one call such as `testclient.ordersService.v0.operations.getVersion()`. (ALP-37: `npm run check:package`, a CI step. It also runs the call.)
-- [ ] `docs/publishing.md`: the package name, the registry, how to cut a `0.x` release, how to run the dry run, and how a project installs a version.
-    - Done (ALP-37): the page, with what the package holds, the build and the check of the package.
-    - Left: the package name, the registry, how to cut a `0.x` release and how a project installs a version (the publish ticket).
+- [x] `docs/publishing.md`: the package name, the registry, how to cut a `0.x` release, how to run the dry run, and how a project installs a version. (ALP-37: what the package holds, the build and the check of the package. ALP-38: the name, the registry, the release steps, the dry run, how a project installs a version, what to do if the publish fails, and the switch to trusted publishing.)
 - [ ] Hand-off: after the first publish, tell the backend project the package name, how to install it and which version to use. Until it adopts the package, its suites keep calling the API with plain `fetch`.
 
 ## Tasks
@@ -312,8 +315,8 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
 - [x] Export a ready-to-use default client for the common case. (`testclient`, built from `TEST_ENV` on first use.)
 - [ ] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
-    - Done (ALP-37): the build, the tarball check and the CI step.
-    - Left: the registry, the release workflow and the publish (the publish ticket).
+    - Done (ALP-37): the build, the tarball check and the CI step. Done (ALP-38): the registry is confirmed, and the release workflow and `docs/publishing.md` are written.
+    - Left: the publish of `0.1.0` and the hand-off (the maintainer).
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
     - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).

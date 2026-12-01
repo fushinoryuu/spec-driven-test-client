@@ -151,8 +151,8 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Done (ALP-35): the guard in the transport, the unlock by `TESTCLIENT_ALLOW_PROTECTED_WRITES=1` and `allowProtectedWrites: true` together, the loud log of an allowed write, and the startup message.
     - Left: the per-test marker (slice C) and the refusal in global setup (slices C and E).
 - [ ] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published, with the version bumped by hand (slice A)
-    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step.
-    - Left: the release workflow, the registry confirmed and the publish (the publish ticket).
+    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` at `0.1.0` and no longer private.
+    - Left: the publish of `0.1.0` and the hand-off to the backend project (the maintainer).
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 
 ### Phase 4: Test authoring with vitest
