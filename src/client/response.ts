@@ -3,7 +3,7 @@
 //
 // It knows nothing about a service. The generated client is passed in, so the same code serves every service and version.
 
-import { ApiTestError, describeRequest, type RequestSummary } from './errors.ts';
+import { TestClientError, describeRequest, type RequestSummary } from './errors.ts';
 
 // What every generated method resolves to when it is called with `throwOnError: false`. `response` is missing when there was no
 // HTTP response, and `request` is missing when the request could not be built.
@@ -56,7 +56,7 @@ export async function callOperation<TClient, TResult extends GeneratedResult>(cl
         result = await invoke({ client, throwOnError: false });
     } catch (error) {
         // The generated method catches everything while it runs, so this is a mistake before it starts, such as a parameter it cannot build.
-        throw error instanceof ApiTestError ? error : new ApiTestError(`The call failed before a request was sent: ${describeFailure(error)}`, { cause: error });
+        throw error instanceof TestClientError ? error : new TestClientError(`The call failed before a request was sent: ${describeFailure(error)}`, { cause: error });
     }
 
     const { request, response, error } = result;
@@ -65,15 +65,15 @@ export async function callOperation<TClient, TResult extends GeneratedResult>(cl
 
     if (response === undefined) {
         // An error that is already ours, such as the guard blocking a write, keeps its own message.
-        if (error instanceof ApiTestError) throw error;
-        throw new ApiTestError(`No response to ${describeRequest(summary)}: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
+        if (error instanceof TestClientError) throw error;
+        throw new TestClientError(`No response to ${describeRequest(summary)}: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
     }
 
     // A response whose body the client could not read has an `error` that says why, and there is nothing true to return. For a 2xx it is any
     // `error` (the body was not valid JSON, for example). For another status the client puts the parsed body in `error`, which is never an
     // `Error`, so an `Error` there means the read itself failed: a timeout or a dropped connection part way through the body.
     if (response.ok ? error !== undefined : error instanceof Error) {
-        throw new ApiTestError(`The ${response.status} response to ${describeRequest(summary)} could not be read: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
+        throw new TestClientError(`The ${response.status} response to ${describeRequest(summary)} could not be read: ${describeFailure(error)}`, { request: summary, correlationId, cause: error });
     }
 
     const normalized = { ok: response.ok, status: response.status, headers: response.headers, data: response.ok ? result.data : error } as ApiResponse<SuccessData<TResult>>;

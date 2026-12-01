@@ -71,7 +71,7 @@ The `dev` stage is recreated on every backend run and its URLs change each time,
 
 **The API key** is the `tests` key, sent in the `x-api-key` header, and only on a route that needs one. The generated client marks those routes in the spec, so `GET /v0/health` and `GET /v0/version` never carry it. It is read from `TESTCLIENT_<STAGE>_TESTS_API_KEY` when a route first needs it (for example `TESTCLIENT_DEV_TESTS_API_KEY`), so an open route works with no key set.
 
-- A missing or empty key stops the call before any request, with an `ApiTestError` that names the variable: `No API key for the tests caller on local. Set TESTCLIENT_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.`
+- A missing or empty key stops the call before any request, with an `TestClientError` that names the variable: `No API key for the tests caller on local. Set TESTCLIENT_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.`
 - The mocks answer 403 on a protected route with no key and accept any non-empty value, so `local` needs the variable set to anything.
 - The library reads `process.env` only. It does not load a `.env` file. Use `node --env-file=.env` or the test runner's own loading.
 - Only the key of the stage and the caller that were selected is read. The `services` key is never loaded, and `caller: 'services'` is refused. `caller: 'admin'` is refused until it is supported.
@@ -94,12 +94,12 @@ The provider runs for every request to a route that needs a key, so a provider t
 
 **The correlation id.** Every request carries an `x-correlation-id` header with a new UUID. The backend returns the same header, and it keeps an incoming id of 1 to 128 letters, digits and `. _ : -`, so the id of a failing test is the one to search the backend logs for. The id is in:
 
-- `ApiTestError.correlationId`, for a call with no response.
+- `TestClientError.correlationId`, for a call with no response.
 - The failure message of `expectStatus` and `expectProblem`. The response header or the `correlationId` of a `Problem` comes first. A plain API Gateway answer has neither, so the message then shows the id the request was sent with and says so: `correlation id: 7c1e... (sent with the request, the response has none)`.
 
 An id that you set yourself in the `headers` option is kept. The library does not log requests or headers.
 
-**The timeout.** A request that is not answered in time stops, and the call throws an `ApiTestError` (`No response to GET /v1/orders/o-1: the request timed out`, with `cause.name` set to `TimeoutError`). The default is 30 seconds, a little over the 29 seconds of an API Gateway integration, so the gateway's own 503 or 504 comes back as a response before the client gives up. The time covers reading the body as well.
+**The timeout.** A request that is not answered in time stops, and the call throws an `TestClientError` (`No response to GET /v1/orders/o-1: the request timed out`, with `cause.name` set to `TimeoutError`). The default is 30 seconds, a little over the 29 seconds of an API Gateway integration, so the gateway's own 503 or 504 comes back as a response before the client gives up. The time covers reading the body as well.
 
 ```ts
 const client = createClient({ timeoutMs: 10_000 }); // the default of every call of this client
@@ -109,11 +109,11 @@ await client.ordersService.v0.operations.getVersion({ timeoutMs: 2_000 }); // an
 await client.ordersService.v1.products.listProducts(undefined, { timeoutMs: 2_000 }); // an optional request left out
 ```
 
-The settings of a call are the last argument and not a field of the request, so the request stays one object (decision record [0010](decisions/0010-call-shape.md)). The value is a whole number of milliseconds from 1 to 2,147,483,647, and anything else, or a setting with another name, is an `ApiTestError` before any request is sent. A timeout of the client is checked when `createClient` runs.
+The settings of a call are the last argument and not a field of the request, so the request stays one object (decision record [0010](decisions/0010-call-shape.md)). The value is a whole number of milliseconds from 1 to 2,147,483,647, and anything else, or a setting with another name, is an `TestClientError` before any request is sent. A timeout of the client is checked when `createClient` runs.
 
 ## The protected-environment guard
 
-An environment flagged `protected` in `config/environments.ts` (`prod`) allows only `GET`, `HEAD` and `OPTIONS`. Any other method is blocked with an `ApiTestError` before the key is read and before any network call, so a test that points at `prod` by accident cannot change anything there. `dev` and `local` are not protected.
+An environment flagged `protected` in `config/environments.ts` (`prod`) allows only `GET`, `HEAD` and `OPTIONS`. Any other method is blocked with an `TestClientError` before the key is read and before any network call, so a test that points at `prod` by accident cannot change anything there. `dev` and `local` are not protected.
 
 The guard is the first step of the request interceptor of every generated client, so it applies to every call of every service and version. It decides by the stage, not by the base URL: a `prod` URL given to the `dev` stage is not recognized.
 
@@ -174,7 +174,7 @@ It is built when a service is first read, not when the package is imported, so a
 | `data`    | the parsed body: the success model when `ok` is `true`, the error body when `ok` is `false` |
 
 - **An HTTP error status does not throw.** A 404 or 409 is an expected outcome in a negative test, so it comes back as a response with `ok: false`.
-- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `ApiTestError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). [The protected-environment guard](#the-protected-environment-guard) blocking a write throws one as well, before any request, so it has no correlation id.
+- **A library error is thrown only when there is no HTTP response**: a network error, a timeout, an abort, or a response whose body cannot be read (a 2xx that is not valid JSON, or any status whose body stops part way). It is an `TestClientError`. It is also thrown before any request when the client is set up wrongly (an unknown environment, a service with no base URL, or a missing API key). [The protected-environment guard](#the-protected-environment-guard) blocking a write throws one as well, before any request, so it has no correlation id.
 
 ## Types
 
@@ -234,11 +234,11 @@ Expected status 200 but got 403 for GET /v1/orders/o-1
   }
 ```
 
-A body longer than 1,000 characters is cut. If the pending call fails with no response, the promise rejects with the `ApiTestError`, as the call would. A copy of a response (a spread) loses its request summary, and the message then leaves out the `for GET ...` part.
+A body longer than 1,000 characters is cut. If the pending call fails with no response, the promise rejects with the `TestClientError`, as the call would. A copy of a response (a spread) loses its request summary, and the message then leaves out the `for GET ...` part.
 
 ## When a call throws
 
-`ApiTestError` is thrown when there is no HTTP response. It has these fields, and it has no `status`, because there was no response:
+`TestClientError` is thrown when there is no HTTP response. It has these fields, and it has no `status`, because there was no response:
 
 | Field           | Meaning                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
@@ -296,4 +296,4 @@ const none = await callOperation(client, (options) => Products.listProducts(unde
 
 The callback builds the parameters, so the wrapper works for both generated signatures: `(options?)` for an operation with no parameters, and `(parameters, options?)` for the others. Each generated service version has its own `client`, with its own `baseUrl`, headers, `fetch` and interceptors.
 
-A client from `createClient` has the correlation id, the key and the timeout. A client you build as above has none of them, so to set a timeout on one call there, pass a signal in the options: `{ ...options, signal: AbortSignal.timeout(5000) }`. A timeout that fires is an `ApiTestError`.
+A client from `createClient` has the correlation id, the key and the timeout. A client you build as above has none of them, so to set a timeout on one call there, pass a signal in the options: `{ ...options, signal: AbortSignal.timeout(5000) }`. A timeout that fires is an `TestClientError`.

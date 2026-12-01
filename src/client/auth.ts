@@ -6,7 +6,7 @@
 
 import type { Stage } from '../../config/environments.ts';
 import { apiKeyVariable, type Caller, type Variables } from './config.ts';
-import { ApiTestError } from './errors.ts';
+import { TestClientError } from './errors.ts';
 
 export type AuthContext = {
     stage: Stage;
@@ -41,12 +41,12 @@ export function apiKeyFromVariables(variables: Variables): AuthProvider {
         const variable = apiKeyVariable(context.stage, context.caller);
         const value = variables[variable];
         if (value === undefined || value === '') {
-            throw new ApiTestError(`No API key for the ${context.caller} caller on ${context.stage}. Set ${variable}, or pass auth: noAuth to call with no key.`);
+            throw new TestClientError(`No API key for the ${context.caller} caller on ${context.stage}. Set ${variable}, or pass auth: noAuth to call with no key.`);
         }
         return value;
     });
 }
 
 function requireKey(value: string, message: string): void {
-    if (value === '') throw new ApiTestError(message);
+    if (value === '') throw new TestClientError(message);
 }

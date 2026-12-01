@@ -2,7 +2,7 @@ export { apiKeyAuth, apiKeyFromVariables, noAuth, type AuthContext, type AuthHea
 export { apiKeyVariable, baseUrlVariable, type Caller, type Variables } from './config.ts';
 export type { Stage } from '../../config/environments.ts';
 export { testclient } from './default.ts';
-export { ApiTestError, type ApiTestErrorDetails, type RequestSummary } from './errors.ts';
+export { TestClientError, type TestClientErrorDetails, type RequestSummary } from './errors.ts';
 export { ExpectationError, expectProblem, expectStatus, type ExpectedBody, type ProblemMatcher } from './expect.ts';
 export { createClient, type ApiClient, type CreateClientOptions } from './facade.ts';
 export { ALLOW_PROTECTED_WRITES_VARIABLE } from './safety.ts';

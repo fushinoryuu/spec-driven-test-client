@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ApiTestError, callOperation, type ApiResponse } from '../../../src/client/index.ts';
+import { TestClientError, callOperation, type ApiResponse } from '../../../src/client/index.ts';
 import { requestSummaryOf } from '../../../src/client/response.ts';
 import { createClient, createConfig } from '../../../src/generated/orders-service-v1/client/index.ts';
 import { Orders, Products } from '../../../src/generated/orders-service-v1/sdk.gen.ts';
@@ -142,8 +142,8 @@ describe('callOperation: no response', () => {
 
         const error = await getOrder(client).catch((e: unknown) => e);
 
-        expect(error).toBeInstanceOf(ApiTestError);
-        const failed = error as ApiTestError;
+        expect(error).toBeInstanceOf(TestClientError);
+        const failed = error as TestClientError;
         expect(failed.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
         expect(failed.correlationId).toBe('corr-7');
         expect(failed.cause).toBe(failure);
@@ -159,7 +159,7 @@ describe('callOperation: no response', () => {
             { 'x-api-key': DUMMY_KEY }
         );
 
-        const error = (await callOperation(client, (options) => Orders.listOrders({ customerId: 'c-1', limit: 5 }, options)).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await callOperation(client, (options) => Orders.listOrders({ customerId: 'c-1', limit: 5 }, options)).catch((e: unknown) => e)) as TestClientError;
 
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders' });
         expect(JSON.stringify({ message: error.message, request: error.request, correlationId: error.correlationId })).not.toContain(DUMMY_KEY);
@@ -171,9 +171,9 @@ describe('callOperation: no response', () => {
             throw new DOMException('The operation timed out.', 'TimeoutError');
         });
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request timed out');
     });
 
@@ -185,9 +185,9 @@ describe('callOperation: no response', () => {
                 })
         );
 
-        const error = (await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, { ...options, signal: AbortSignal.timeout(20) })).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, { ...options, signal: AbortSignal.timeout(20) })).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request timed out');
     });
 
@@ -198,7 +198,7 @@ describe('callOperation: no response', () => {
             throw (input as Request).signal.reason;
         });
 
-        const error = (await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, { ...options, signal: controller.signal })).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await callOperation(client, (options) => Orders.getOrder({ orderId: 'o-1' }, { ...options, signal: controller.signal })).catch((e: unknown) => e)) as TestClientError;
 
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request was aborted');
     });
@@ -208,9 +208,9 @@ describe('callOperation: no response', () => {
             throw 'connection lost';
         });
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No response to GET /v1/orders/o-1: connection lost');
     });
 
@@ -219,9 +219,9 @@ describe('callOperation: no response', () => {
             throw undefined;
         });
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request failed with no reason');
     });
 
@@ -230,14 +230,14 @@ describe('callOperation: no response', () => {
             throw { code: 'E_SOMETHING', token: DUMMY_KEY };
         });
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
         expect(error.message).toBe('No response to GET /v1/orders/o-1: the request failed with an unexpected object value');
         expect(error.message).not.toContain(DUMMY_KEY);
     });
 
     it('rethrows a library error from an interceptor as it is', async () => {
-        const blocked = new ApiTestError('Blocked by a guard.');
+        const blocked = new TestClientError('Blocked by a guard.');
         const client = clientWith(async () => json(200, ORDER));
         client.interceptors.request.use(() => {
             throw blocked;
@@ -251,9 +251,9 @@ describe('callOperation: no response', () => {
     it('throws the library error for a 2xx whose body cannot be read, and names the status', async () => {
         const client = clientWith(async () => new Response('not json', { status: 200, headers: { 'content-type': 'application/json' } }));
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toMatch(/^The 200 response to GET \/v1\/orders\/o-1 could not be read: /);
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
     });
@@ -267,9 +267,9 @@ describe('callOperation: no response', () => {
         });
         const client = clientWith(async () => new Response(body, { status: 500, headers: { 'content-type': 'application/json' } }));
 
-        const error = (await getOrder(client).catch((e: unknown) => e)) as ApiTestError;
+        const error = (await getOrder(client).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('The 500 response to GET /v1/orders/o-1 could not be read: terminated');
         expect(error.request).toEqual({ method: 'GET', path: '/v1/orders/o-1' });
         expect(error.cause).toBeInstanceOf(TypeError);
@@ -278,9 +278,9 @@ describe('callOperation: no response', () => {
     it('throws the library error when the call fails before a request is sent', async () => {
         const error = (await callOperation({}, () => {
             throw new Error('bad parameter');
-        }).catch((e: unknown) => e)) as ApiTestError;
+        }).catch((e: unknown) => e)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('The call failed before a request was sent: bad parameter');
         expect(error.request).toBeUndefined();
     });

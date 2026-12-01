@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ApiTestError, callOperation, ExpectationError, expectProblem, expectStatus, type ApiResponse, type Problem as LibraryProblem } from '../../../src/client/index.ts';
+import { TestClientError, callOperation, ExpectationError, expectProblem, expectStatus, type ApiResponse, type Problem as LibraryProblem } from '../../../src/client/index.ts';
 import { createClient, createConfig } from '../../../src/generated/orders-service-v1/client/index.ts';
 import { Orders } from '../../../src/generated/orders-service-v1/sdk.gen.ts';
 import type { Order, Problem } from '../../../src/generated/orders-service-v1/types.gen.ts';
@@ -174,7 +174,7 @@ describe('expectStatus', () => {
 
         const error = await expectStatus(200, failing).catch((e: unknown) => e);
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
     });
 });
 

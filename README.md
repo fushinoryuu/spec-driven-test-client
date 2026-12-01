@@ -28,6 +28,8 @@ npm ci
 | `npm run generate:check` | Regenerates every spec into a temporary folder and fails when `src/generated/` does not match. See [Generating clients](#generating-clients).        |
 | `npm run check-stage`    | Checks that a deployed stage is ready: every service is healthy and serves the spec versions in `specs/`. See [Checking a stage](#checking-a-stage). |
 | `npm run mock`           | Starts a mock of each Storefront service from the specs in `specs/`, for work when no service is deployed. See [Local mocks](#local-mocks).          |
+| `npm run build`          | Builds the package into `dist/` with `tsc`. See [docs/publishing.md](docs/publishing.md).                                                            |
+| `npm run check:package`  | Builds, packs, installs the tarball into an empty project and runs one call there. See [docs/publishing.md](docs/publishing.md).                     |
 | `npm run lint`           | Runs ESLint. `src/generated/` is excluded.                                                                                                           |
 | `npm run format:check`   | Checks code formatting with Prettier. `src/generated/` is excluded.                                                                                  |
 | `npm run format`         | Rewrites files with Prettier.                                                                                                                        |

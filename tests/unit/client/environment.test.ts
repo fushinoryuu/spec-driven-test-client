@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { stageSettings } from '../../../config/environments.ts';
-import { ApiTestError, apiKeyAuth, createClient, expectStatus, noAuth, type AuthContext, type CreateClientOptions } from '../../../src/client/index.ts';
+import { TestClientError, apiKeyAuth, createClient, expectStatus, noAuth, type AuthContext, type CreateClientOptions } from '../../../src/client/index.ts';
 import { apiKeyVariable, baseUrlVariable, selectStage } from '../../../src/client/config.ts';
 
 // These tests use the real generated Orders clients with a fake `fetch`, so nothing touches the network and no real variable is read:
@@ -44,7 +44,7 @@ describe('the environment', () => {
     it('stops with the valid environments and where the wrong one came from', () => {
         expect(() => selectStage('staging', {})).toThrow(/Unknown environment "staging" \(from the env option\)\. The environments are dev, prod, local/);
         expect(() => selectStage(undefined, { TEST_ENV: 'qa' })).toThrow(/Unknown environment "qa" \(from TEST_ENV\)/);
-        expect(() => createClient({ variables: { TEST_ENV: 'qa' } })).toThrow(ApiTestError);
+        expect(() => createClient({ variables: { TEST_ENV: 'qa' } })).toThrow(TestClientError);
     });
 
     it('flags prod as protected, and dev and local as not', () => {
@@ -106,8 +106,8 @@ describe('the base URL of a service', () => {
         const none = await thrownBy(() => createClient({ fetch, baseUrls: { ordersService: '' }, variables: { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: '' } }).ordersService.v0.operations.getHealth());
 
         expect(requests.map((request) => new URL(request.url).host)).toEqual(['127.0.0.1:4011', 'variable.test']);
-        expect(none).toBeInstanceOf(ApiTestError);
-        expect((none as ApiTestError).message).toContain('No base URL for ordersService in the dev environment');
+        expect(none).toBeInstanceOf(TestClientError);
+        expect((none as TestClientError).message).toContain('No base URL for ordersService in the dev environment');
     });
 
     it('is read when the service is first used, and never kept between clients', async () => {
@@ -129,11 +129,11 @@ describe('the base URL of a service', () => {
 
         const error = await thrownBy(() => client.ordersService.v0.operations.getHealth());
 
-        expect(error).toBeInstanceOf(ApiTestError);
-        expect((error as ApiTestError).message).toContain('No base URL for ordersService in the dev environment');
-        expect((error as ApiTestError).message).toContain('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
-        expect((error as ApiTestError).message).toContain('baseUrls.ordersService');
-        expect((error as ApiTestError).message).toContain('has a URL in config/environments.ts for local');
+        expect(error).toBeInstanceOf(TestClientError);
+        expect((error as TestClientError).message).toContain('No base URL for ordersService in the dev environment');
+        expect((error as TestClientError).message).toContain('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
+        expect((error as TestClientError).message).toContain('baseUrls.ordersService');
+        expect((error as TestClientError).message).toContain('has a URL in config/environments.ts for local');
         expect(requests).toEqual([]);
     });
 
@@ -146,9 +146,9 @@ describe('the base URL of a service', () => {
         const secret = 'ftp://user:pa55word@host.test';
         const client = createClient({ auth: noAuth, variables: { TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL: secret } });
 
-        const error = (await thrownBy(() => client.ordersService.v0.operations.getHealth())) as ApiTestError;
+        const error = (await thrownBy(() => client.ordersService.v0.operations.getHealth())) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toContain('TESTCLIENT_DEV_ORDERS_SERVICE_BASE_URL');
         expect(error.message).not.toContain('pa55word');
         expect(() => createClient({ baseUrls: { ordersService: 'not a url' }, variables: {} })).toThrow('baseUrls.ordersService is not a URL');
@@ -191,9 +191,9 @@ describe('the API key', () => {
 
         const error = (await createClient({ fetch, variables })
             .ordersService.v1.orders.getOrder({ orderId: 'o-1' })
-            .catch((caught: unknown) => caught)) as ApiTestError;
+            .catch((caught: unknown) => caught)) as TestClientError;
 
-        expect(error).toBeInstanceOf(ApiTestError);
+        expect(error).toBeInstanceOf(TestClientError);
         expect(error.message).toBe('No API key for the tests caller on local. Set TESTCLIENT_LOCAL_TESTS_API_KEY, or pass auth: noAuth to call with no key.');
         expect(requests).toEqual([]);
     });
@@ -215,7 +215,7 @@ describe('the API key', () => {
 
         expect(requests).toHaveLength(1);
         expect(requests[0].headers.has('x-api-key')).toBe(false);
-        expect(empty).toBeInstanceOf(ApiTestError);
+        expect(empty).toBeInstanceOf(TestClientError);
     });
 
     it('goes in the header a provider names, and a provider can be a function of the context', async () => {
@@ -237,7 +237,7 @@ describe('the API key', () => {
         expect(requests[0].headers.has('x-api-key')).toBe(false);
         expect(requests[1].headers.get('authorization')).toBe('Bearer token-value');
         expect(contexts).toEqual([{ stage: 'dev', caller: 'tests', service: 'ordersService' }]);
-        expect(() => apiKeyAuth('')).toThrow(ApiTestError);
+        expect(() => apiKeyAuth('')).toThrow(TestClientError);
     });
 
     it('does not appear in an error, a message, or a failed assertion', async () => {
@@ -270,7 +270,7 @@ describe('the API key', () => {
             const printed = [error.message, error.stack, String(error), JSON.stringify(error), JSON.stringify(Object.entries(error))].join('\n');
             expect(printed, error.message).not.toContain(KEY);
         }
-        const wrapped = failures.find((failure) => failure instanceof ApiTestError && failure.message.startsWith('The auth provider failed')) as ApiTestError;
+        const wrapped = failures.find((failure) => failure instanceof TestClientError && failure.message.startsWith('The auth provider failed')) as TestClientError;
         expect(wrapped.message).toBe('The auth provider failed (Error).');
         expect(wrapped.cause).toBeInstanceOf(Error);
     });
@@ -336,12 +336,12 @@ describe('the default client', () => {
         vi.resetModules();
 
         // The module is imported again after the reset, so the error class is the one of this import.
-        const { testclient, ApiTestError: BlockedError } = await import('../../../src/client/index.ts');
+        const { testclient, TestClientError: BlockedError } = await import('../../../src/client/index.ts');
         const error = await testclient.ordersService.v1.orders.createOrder({ 'Idempotency-Key': 'key-1', createOrder: { customerId: 'c-1', items: [{ productId: 'p-1', quantity: 1 }] } }).catch((caught: unknown) => caught);
         const read = await testclient.ordersService.v1.orders.getOrder({ orderId: 'o-1' });
 
         expect(error).toBeInstanceOf(BlockedError);
-        expect((error as ApiTestError).message).toContain('Blocked POST /v1/orders');
+        expect((error as TestClientError).message).toContain('Blocked POST /v1/orders');
         expect(read.status).toBe(200);
         // Only the read reached `fetch`.
         expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual(['GET /v1/orders/o-1']);

@@ -5,3 +5,6 @@ src/generated/
 LICENSE
 
 package-lock.json
+
+# Built output of the package (npm run build)
+dist/

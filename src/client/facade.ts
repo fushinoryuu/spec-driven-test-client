@@ -12,7 +12,7 @@
 import type { Stage } from '../../config/environments.ts';
 import { apiKeyFromVariables, type AuthProvider } from './auth.ts';
 import { checkCaller, normalizeBaseUrl, resolveBaseUrl, selectStage, type Caller, type Variables } from './config.ts';
-import { ApiTestError } from './errors.ts';
+import { TestClientError } from './errors.ts';
 import { callOperation, type ApiResponse, type GeneratedResult, type SuccessData } from './response.ts';
 import { checkAllowProtectedWrites, createGuard, describeTarget } from './safety.ts';
 import { services, type Services, type ServiceRegistry, type ServiceVersion } from './services.ts';
@@ -112,7 +112,7 @@ function checkBaseUrls(baseUrls: CreateClientOptions['baseUrls']): Record<string
     const known = Object.keys(services);
     const checked: Record<string, string> = {};
     for (const [service, url] of Object.entries(baseUrls)) {
-        if (!known.includes(service)) throw new ApiTestError(`Unknown service "${service}" in baseUrls. The services are ${known.join(', ')}.`);
+        if (!known.includes(service)) throw new TestClientError(`Unknown service "${service}" in baseUrls. The services are ${known.join(', ')}.`);
         if (url !== undefined && url !== '') checked[service] = normalizeBaseUrl(url, `baseUrls.${service}`);
     }
     return checked;
@@ -136,7 +136,7 @@ function buildVersion(service: string, versionName: string, entry: ServiceVersio
     const listed = options.baseUrls?.[service];
     const baseUrl = listed !== undefined && listed !== '' ? listed : options.resolveBaseUrl?.(service);
     if (baseUrl === undefined || baseUrl === '') {
-        throw new ApiTestError(`No base URL for ${service}. Pass it as baseUrls.${service}, for example { baseUrls: { ${service}: 'http://localhost:4011' } }.`);
+        throw new TestClientError(`No base URL for ${service}. Pass it as baseUrls.${service}, for example { baseUrls: { ${service}: 'http://localhost:4011' } }.`);
     }
 
     const client = entry.createClient({ baseUrl, ...(options.headers === undefined ? {} : { headers: { ...options.headers } }), ...(options.fetch === undefined ? {} : { fetch: options.fetch }) });
@@ -168,7 +168,7 @@ function buildGroup(path: string, cls: Record<string, unknown>, client: unknown)
 // The facade adds the settings of the call as its own last argument, and hands them on in the options.
 function wrapMethod(path: string, cls: Record<string, unknown>, method: (...args: unknown[]) => Promise<GeneratedResult>, client: unknown): (...args: unknown[]) => Promise<ApiResponse> {
     if (method.length !== 1 && method.length !== 2) {
-        throw new ApiTestError(`Cannot wrap ${path}: the generated method declares ${method.length} parameters, and the facade expects (options) or (parameters, options). The generator may have changed its output.`);
+        throw new TestClientError(`Cannot wrap ${path}: the generated method declares ${method.length} parameters, and the facade expects (options) or (parameters, options). The generator may have changed its output.`);
     }
     const takesRequest = method.length === 2;
     return takesRequest

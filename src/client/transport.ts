@@ -6,7 +6,7 @@
 // and sets the timeout. The guard is first, so a blocked write needs no key and sends nothing.
 
 import type { AuthHeaders } from './auth.ts';
-import { ApiTestError } from './errors.ts';
+import { TestClientError } from './errors.ts';
 import type { Guard } from './safety.ts';
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
@@ -65,16 +65,16 @@ export function applyTransport(client: TransportClient, transport: Transport): v
 // The settings of a call, as the options of the generated method. A mistake is reported before any request is made.
 export function applySettings<T extends object>(options: T, settings: CallSettings | undefined): T {
     if (settings === undefined) return options;
-    if (typeof settings !== 'object' || settings === null) throw new ApiTestError('The settings of a call must be an object, such as { timeoutMs: 5000 }.');
+    if (typeof settings !== 'object' || settings === null) throw new TestClientError('The settings of a call must be an object, such as { timeoutMs: 5000 }.');
     const unknown = Object.keys(settings).filter((key) => key !== 'timeoutMs');
-    if (unknown.length > 0) throw new ApiTestError(`Unknown call setting ${unknown.map((key) => `"${key}"`).join(', ')}. The only setting is timeoutMs.`);
+    if (unknown.length > 0) throw new TestClientError(`Unknown call setting ${unknown.map((key) => `"${key}"`).join(', ')}. The only setting is timeoutMs.`);
     if (settings.timeoutMs === undefined) return options;
     return { ...options, meta: { timeoutMs: checkTimeout(settings.timeoutMs, 'timeoutMs') } };
 }
 
 export function checkTimeout(value: unknown, name: string): number {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_TIMEOUT_MS) {
-        throw new ApiTestError(`${name} must be a whole number of milliseconds from 1 to ${MAX_TIMEOUT_MS}.`);
+        throw new TestClientError(`${name} must be a whole number of milliseconds from 1 to ${MAX_TIMEOUT_MS}.`);
     }
     return value;
 }
@@ -85,7 +85,7 @@ async function authenticate(transport: Transport): Promise<AuthHeaders> {
     try {
         return await transport.authenticate();
     } catch (error) {
-        if (error instanceof ApiTestError) throw error;
-        throw new ApiTestError(`The auth provider failed${error instanceof Error ? ` (${error.name})` : ''}.`, { cause: error });
+        if (error instanceof TestClientError) throw error;
+        throw new TestClientError(`The auth provider failed${error instanceof Error ? ` (${error.name})` : ''}.`, { cause: error });
     }
 }

@@ -9,21 +9,21 @@ export type RequestSummary = {
     path: string;
 };
 
-export type ApiTestErrorDetails = {
+export type TestClientErrorDetails = {
     request?: RequestSummary | undefined;
     correlationId?: string | undefined;
     cause?: unknown;
 };
 
-export class ApiTestError extends Error {
+export class TestClientError extends Error {
     // `undefined` when the request was never built, so there is nothing to summarize.
     request: RequestSummary | undefined;
     // The `x-correlation-id` the request was sent with, when it had one.
     correlationId: string | undefined;
 
-    constructor(message: string, details: ApiTestErrorDetails = {}) {
+    constructor(message: string, details: TestClientErrorDetails = {}) {
         super(message, details.cause === undefined ? undefined : { cause: details.cause });
-        this.name = 'ApiTestError';
+        this.name = 'TestClientError';
         this.request = details.request;
         this.correlationId = details.correlationId;
     }
