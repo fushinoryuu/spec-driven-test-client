@@ -35,9 +35,6 @@ jobs:
 
       - run: npm test -- --coverage
 
-      - name: Build the package, install the tarball into an empty project and run one call
-        run: npm run check:package
-
       - name: Comment on the PR with the coverage report
         if: github.event_name == 'pull_request'
         uses: fushinoryuu/gha-workflows/.github/actions/code-coverage-pr-comment@main
@@ -50,3 +47,6 @@ jobs:
           name: coverage
           path: coverage/
           retention-days: 7
+
+      - name: Build the package, install the tarball into an empty project and run one call
+        run: npm run check:package
