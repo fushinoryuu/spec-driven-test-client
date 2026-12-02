@@ -79,7 +79,7 @@ To try a change from a branch before it is released, install its release candida
 
 A release candidate is for trying a change before it is released. Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no GitHub release. Because it is published with the tag `rc`, it does not move `latest`, so `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
 
-**The first publish must be a final version from `main`.** npm may give the very first version of a new package the `latest` tag, whatever tag it was published with. npm's documentation does not say, and it was not tested. So the workflow refuses to publish a release candidate while the package is not found on npm.
+**The first publish of a package name must be a final version from `main`.** npm may give the very first version of a new package the `latest` tag, whatever tag it was published with. npm's documentation does not say, and it was not tested. This package has `0.1.9`, so it matters again only if the name ever changes. The workflow does not check it.
 
 - **It is public and permanent.** Anyone can install it, it shows in the list of versions, and its number cannot be used again. Within 72 hours, and if no other package depends on it, `npm unpublish spec-driven-test-client@0.1.35-rc` removes it. Otherwise run `npm deprecate` on it, for example once the change is released.
 - **A branch can read the token.** A workflow started from any branch runs the copy of the workflow on that branch, and it can read `NPM_TOKEN`. That is fine while you are the only one who can push branches. If more people get write access, move the token to a GitHub environment that needs approval, or limits the branches, before they do.
@@ -93,7 +93,7 @@ To look at the tarball by hand, run `npm run build` and then `npm pack --dry-run
 
 Look at which step of the Release run failed.
 
-- **A step before the publish** (the ref, a release candidate before the first release, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on the branch you ran and start a new run. It has a new run number, so the version skips a number, which is fine.
+- **A step before the publish** (the ref, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on the branch you ran and start a new run. It has a new run number, so the version skips a number, which is fine.
 - **The publish step** (a `401` or `403` from the registry, a token that expired, `EOTP`, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
 - **The publish step says `EOTP`** ("This operation requires a one-time password"): the token was made without the "bypass 2FA" option. Create a new token with it, put it in `NPM_TOKEN`, use "Re-run failed jobs", and revoke the old token on npmjs.com.
 - **The publish worked but the tag job failed:** the version is on npm and has no GitHub release, and maybe no tag. Use "Re-run failed jobs" on the same run, which runs only the tag job. It works whether or not the tag is there. Or create both by hand: `gh release create v<version> --target <sha> --title v<version> --generate-notes`, with the full SHA of the commit that the run used. Do not start a new run, because it would publish another version.
@@ -111,7 +111,7 @@ It does no harm: `latest` is a release, and because it is a prerelease, a plain 
 A token expires, trusted publishing needs none, and npm ends direct publishing with this kind of token in January 2027. Do this right after the first publish, and before then (ALP-39):
 
 1. On npmjs.com, open the package, Settings, Trusted Publisher, GitHub Actions. Enter the owner `fushinoryuu`, the repository `spec-driven-test-client` and the workflow file name `release.yml`, and allow `npm publish` (a configuration created after 2026-09-03 permits staged publishing only unless you allow it). It must complete its first publish within 2 days.
-2. Remove `env: NODE_AUTH_TOKEN: ...` from the Publish step of [release.yml](../.github/workflows/release.yml), and update the test in [tests/unit/pipeline/release.test.ts](../tests/unit/pipeline/release.test.ts) that expects it.
+2. Remove `env: NODE_AUTH_TOKEN: ...` from the Publish step of [release.yml](../.github/workflows/release.yml), and update the tests in [tests/unit/pipeline/release.test.ts](../tests/unit/pipeline/release.test.ts) that expect the token and `registry-url`, which is there to pass the token to npm.
 3. Release once more to prove it works, then delete the `NPM_TOKEN` secret and revoke the token on npmjs.com.
 
 Trusted publishing needs npm 11.5.1 or later and a GitHub-hosted runner, which the workflow already uses.

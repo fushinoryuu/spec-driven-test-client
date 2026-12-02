@@ -73,7 +73,7 @@ describe('scripts/check-release.ts', () => {
     });
 });
 
-type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
+type Step = { id?: string; name?: string; uses?: string; with?: Record<string, string>; run?: string; if?: string; env?: Record<string, string> };
 type Job = { needs?: string; if?: string; env?: Record<string, string>; outputs?: Record<string, string>; permissions: Record<string, string>; steps: Step[] };
 
 const WORKFLOW_PATH = path.join(ROOT, '.github', 'workflows', 'release.yml');
@@ -183,14 +183,14 @@ describe('the release workflow', () => {
         expect(release.outputs).toEqual({ version: '${{ steps.version.outputs.version }}' });
     });
 
-    it('refuses a release candidate while the package is not on npm, so the first publish is a final version from main', () => {
-        const guard = indexOfRun('npm view "$NAME" version');
+    it('sets the registry up for the publish, without which npm never reads the token', () => {
+        // With `registry-url`, setup-node writes the .npmrc line that reads NODE_AUTH_TOKEN. npm does not read that variable by itself, and
+        // a dry run does not log in, so only a real publish would show that it is missing.
+        const setup = steps.findIndex((step) => step.uses?.startsWith('actions/setup-node@'));
 
-        expect(guard).toBeGreaterThan(-1);
-        expect(condition(steps[guard]!.if)).toBe("inputs.publish && github.ref != 'refs/heads/main'");
-        expect(steps[guard]!.run).toContain('if ! npm view "$NAME" version');
-        expect(steps[guard]!.run).toMatch(/then\s[\s\S]*exit 1[\s\S]*fi/);
-        expect(guard).toBeLessThan(indexOfRun('npm ci'));
+        expect(setup).toBeGreaterThan(-1);
+        expect(steps[setup]!.with).toMatchObject({ 'registry-url': 'https://registry.npmjs.org' });
+        expect(setup).toBeLessThan(Math.min(...publishSteps.map((step) => steps.indexOf(step))));
     });
 
     it('keeps the release job read-only, with the identity token that provenance needs, and gives write access to the tag job alone', () => {
