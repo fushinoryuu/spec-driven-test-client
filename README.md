@@ -2,7 +2,25 @@
 
 Generates typed clients for backend services from their OpenAPI specs, so integration tests can call `testclient.service.version.group.operation(request)` and get autocomplete and compile-time checks. The workflow is: change the spec, regenerate, publish.
 
-The package is not published yet. The generation pipeline is built, and the plan is to publish a first version with the Orders service, then add the other services slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
+The package is published on npm. The first version has the Orders service, and the other services are added slice by slice. See [docs/ROADMAP.md](docs/ROADMAP.md) for the slices and the phases.
+
+## Install
+
+```sh
+npm install --save-dev --save-exact spec-driven-test-client
+```
+
+The package needs Node 26 or newer (see `engines`), no registry setting and no token. While the version is `0.x` a minor version may break a project, which is why `--save-exact` pins it.
+
+Set the variables in [Environment variables](#environment-variables) for the stage you call: `TEST_ENV`, the base URL of the Orders service and the `tests` API key. Then call the service:
+
+```ts
+import { expectStatus, testclient } from 'spec-driven-test-client';
+
+const version = await expectStatus(200, testclient.ordersService.v0.operations.getVersion());
+```
+
+`expectStatus` returns the body when the status is the one you expect, and fails the test with the response when it is not. The other calls, the call shape and the options are in [docs/client-api.md](docs/client-api.md). How the package is built, checked and published is in [docs/publishing.md](docs/publishing.md).
 
 ## Decisions
 

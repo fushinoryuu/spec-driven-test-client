@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-30
-- Updated: 2026-11-29 (ALP-31). The mapping is written for the hey-api classes, and the registry is explicit, with Orders only in `0.1.0`.
+- Updated: 2026-11-29 (ALP-31). The mapping is written for the hey-api classes, and the registry is explicit, with Orders only in `0.1.x`.
 - Updated: 2026-11-30 (ALP-33). The registry has one entry per service and a line per version, and the facade is built.
 
 ## Context

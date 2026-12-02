@@ -10,7 +10,7 @@ This document is the detailed task list. The work is built in slices that follow
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. Spec copy                      | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
 | 2. Spec diff and breaking changes | After E                                                                                                                                    |
-| 3. Versioning and changelog       | After E. The `0.x` versions before it are bumped by hand                                                                                   |
+| 3. Versioning and changelog       | After E. Until then, a person sets the major and the minor of the `0.x` versions and the release workflow sets the patch to its run number |
 | 4. CI                             | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
 | 5. Release workflow               | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
 | 6. Example consumer               | E                                                                                                                                          |
@@ -30,7 +30,7 @@ This document is the detailed task list. The work is built in slices that follow
 | -------------------------------------------------------------------------------- | ------------------------------------------------- |
 | Stage manifest copy (an extension of the Phase 1 spec copy script)               | `scripts/copy-specs.ts`                           |
 | Spec diff and version-bump script                                                | `scripts/spec-diff.ts`, `scripts/next-version.ts` |
-| CI workflows (`release.yml` is built in Phase 3 and extended here)               | `.github/workflows/ci.yml`, `release.yml`         |
+| CI workflows (`release.yml` is built in Phase 3 and extended here)               | `.github/workflows/ci.yaml`, `release.yml`        |
 | Changelog generation                                                             | `scripts/changelog.ts`, `CHANGELOG.md`            |
 | Build and packaging config (built in Phase 3)                                    | `package.json` exports, build config              |
 | Example consumer                                                                 | `examples/consumer/`                              |
@@ -56,7 +56,7 @@ This document is the detailed task list. The work is built in slices that follow
 
 - [ ] `copy-specs` (built in Phase 1, decision record 0007) already copies the versioned specs (a `v0` and a `v1` for each of the three services, named `<service>-service-v<N>.yaml`, decision record 0013) from the local sibling checkouts into `specs/`, all together, so a change that spans services is one library change. Check that it still covers the files the backend publishes once its `v2` specs exist, and keep its failure behavior: a failed run never leaves a half-updated `specs/` folder.
 - [ ] Extend the same script to copy the stage manifest (service names, base URLs per stage, secret names, deployed spec versions) from the backend checkout, so the library's environment config does not duplicate it.
-- [ ] Document how a team with many services lists each repository in `specs.config.json` and clones them beside the library. Remote sources (a git ref, a release asset or a spec registry) are not supported (decision record 0007).
+- [x] Document how a team with many services lists each repository in `specs.config.json` and clones them beside the library. Remote sources (a git ref, a release asset or a spec registry) are not supported (decision record 0007). (ALP-22: [README](../../README.md#copying-specs), "Copying specs".)
 
 ### 2. Spec diff and breaking-change detection
 
@@ -68,7 +68,7 @@ This document is the detailed task list. The work is built in slices that follow
 
 ### 3. Versioning and changelog
 
-- [ ] Semantic versioning for the package, driven by the diff: any breaking change means major, an added operation or field means minor, anything else means patch. Versions published since Phase 3 are `0.x` and were bumped by hand. Decide here how the automated rules take over from them and when the package becomes 1.0.0, and record it in decision record 0012.
+- [ ] Semantic versioning for the package, driven by the diff: any breaking change means major, an added operation or field means minor, anything else means patch. Versions published since Phase 3 are `0.x`, with the major and minor set by hand and the run number of the release workflow as the patch. Decide here how the automated rules take over from them and when the package becomes 1.0.0, and record it in decision record 0012.
 - [ ] Decide how the package version relates to spec versions (for example, independent semver with the spec versions listed in the changelog). Record the decision in decision record 0012.
 - [ ] `next-version` proposes the bump and a human confirms it in the PR.
 - [ ] Changelog entry per release listing added, removed, and changed operations per service, and the spec version each came from.
@@ -76,20 +76,22 @@ This document is the detailed task list. The work is built in slices that follow
 
 ### 4. CI
 
-- [ ] **ci.yml** on every push and PR: install, lint, typecheck (including generated code), unit tests. `generate:check` (ALP-24) and `npm run check:package` (ALP-37, the build and the install of the tarball into an empty project) already run there. `generate:check` has no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. The generator is an npm package, so there is no Java or Docker to set up.
+- [x] **ci.yaml** on every push to `main` and every PR: install, lint, typecheck (including generated code), unit tests. `generate:check` (ALP-24) and `npm run check:package` (ALP-37, the build and the install of the tarball into an empty project) already run there. `generate:check` has no path filter, so a change to the hey-api version or to `openapi-ts.config.mjs` always runs it. The generator is an npm package, so there is no Java or Docker to set up.
 - [ ] **Spec PR job:** runs the diff, comments the result, and fails if a breaking change is not accompanied by a major version bump.
-- [ ] **Examples:** `ci.yml` also runs the example suites against the stub service (`npm run test:examples`), which needs no cloud and no secrets. The scheduled `smoke` run against `prod` and the `full` run against `dev` are jobs of the backend project, which installs this package. `docs/backend-setup.md` gives it a recipe: the vitest projects from Phase 4; the secrets each job needs (the `prod` `tests` key for the scheduled smoke job, the `admin` key stored separately and used only by `full` jobs that need it, the read-only LaunchDarkly token, and never the `services` key); an allowance for the Aurora warm-up in the timeout of `full` jobs; and uploading JUnit or JSON results. Stretch: if a real identity provider is used, its client secrets are stored the same way, one per caller type.
+- [ ] **Examples:** `ci.yaml` also runs the example suites against the stub service (`npm run test:examples`), which needs no cloud and no secrets. The scheduled `smoke` run against `prod` and the `full` run against `dev` are jobs of the backend project, which installs this package. `docs/backend-setup.md` gives it a recipe: the vitest projects from Phase 4; the secrets each job needs (the `prod` `tests` key for the scheduled smoke job, the `admin` key stored separately and used only by `full` jobs that need it, the read-only LaunchDarkly token, and never the `services` key); an allowance for the Aurora warm-up in the timeout of `full` jobs; and uploading JUnit or JSON results. Stretch: if a real identity provider is used, its client secrets are stored the same way, one per caller type.
+    - Done (ALP-36): CI runs the Storefront examples against the mocks as part of `npm test`.
+    - Left: the stub service suites and `npm run test:examples` (after slice E), and the recipe (slice E).
 - [ ] Never run write tests against a protected environment in CI.
 - [ ] Keep unit and generation checks free of network access to the Storefront services, so a cloud outage cannot block unrelated work.
 - [ ] Stretch: token provider tests run in CI against the in-process mock OAuth2 server, which needs no cloud access and no secrets.
 
 ### 5. Release workflow
 
-The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish are done in slice A (Phase 3 tasks). This task finishes the release path.
+The build, the registry choice (decision record 0006), the first release workflow, the tarball dry run and the first `0.x` publish belong to slice A (Phase 3 tasks). This task finishes the release path.
 
 - [ ] Check that `npm run check:package` (ALP-37) still passes with `./testing` (Phase 4) in the package, and that `vitest` is declared as a peer dependency, because the testing helpers depend on it.
-- [ ] Release workflow: on merge to main (or a tag), use the version proposed by `next-version` instead of a hand-set one, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
-- [ ] The release fails when the tag, `package.json` and the changelog entry disagree.
+- [ ] Release workflow (`release.yml` exists since ALP-38: started by hand on `main`, it publishes after the same checks as CI and the tarball check, with the major and minor set by hand in `package.json` and the run number as the patch, and then tags the commit. A branch publishes a `-rc` release candidate instead): on merge to main (or a tag), use the version proposed by `next-version` instead of the hand-set major and minor and the run number, run the full checks, publish with provenance if the registry supports it, and create a GitHub release from the changelog entry.
+- [ ] The release fails when the version, its tag and the changelog entry disagree.
 - [ ] The step-by-step release instructions in `docs/publishing.md` (from Phase 3) are updated for the automated flow.
 
 ### 6. Example consumer
