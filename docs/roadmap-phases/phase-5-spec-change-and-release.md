@@ -6,16 +6,16 @@ This document is the detailed task list. The work is built in slices that follow
 
 ## Slices
 
-| Part of this plan                 | Slice                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. Spec copy                      | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                          |
-| 2. Spec diff and breaking changes | After E                                                                                                                                    |
-| 3. Versioning and changelog       | After E. Until then, a person sets the major and the minor of the `0.x` versions and the release workflow sets the patch to its run number |
-| 4. CI                             | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24) |
-| 5. Release workflow               | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the automated version and notes  |
-| 6. Example consumer               | E                                                                                                                                          |
-| 7. Rehearse the demo              | After E                                                                                                                                    |
-| 8. Generator upgrades             | After E                                                                                                                                    |
+| Part of this plan                 | Slice                                                                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Spec copy                      | E: the stage manifest copy. The spec copy itself is done (ALP-22)                                                                             |
+| 2. Spec diff and breaking changes | After E                                                                                                                                       |
+| 3. Versioning and changelog       | After E. Until then, a person sets the major and the minor of the `0.x` versions and the release workflow sets the patch to its run number    |
+| 4. CI                             | E: the example consumer job, and `docs/backend-setup.md`. After E: the spec pull request job. `generate:check` already runs there (ALP-24)    |
+| 5. Release workflow               | A: the build, the dry run, the release workflow and the first publish (these are Phase 3 tasks). After E: the version and notes from the diff |
+| 6. Example consumer               | E                                                                                                                                             |
+| 7. Rehearse the demo              | After E                                                                                                                                       |
+| 8. Generator upgrades             | After E                                                                                                                                       |
 
 ## Goals
 

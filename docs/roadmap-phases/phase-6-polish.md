@@ -72,7 +72,7 @@ An honest limitations page builds credibility.
 - [ ] Secrets scan across files and history.
 - [ ] Check names, URLs, specs and commit messages for anything that does not belong to this project or the Storefront demo.
 - [ ] Remove dead code, stale TODOs, and unused scripts.
-- [ ] License file and repository description and topics.
+- [x] License file and repository description and topics. (Checked 2026-12-02: `LICENSE` holds GPL-3.0, and the GitHub repository has a description and topics.)
 - [ ] Verify a fresh clone follows the README without help.
 - [ ] AWS: the budget alarm, throttling, and teardown instructions live in the backend project, so confirm they are in place and link to them. Decide whether to leave the Storefront stack running or provide mocks for visitors. Because the services use API keys, do not leave a working key anywhere public.
 

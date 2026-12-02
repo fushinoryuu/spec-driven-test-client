@@ -259,6 +259,8 @@ test('express shipping is offered', async ({ api, flags }) => {
 These come from the spec review in ALP-12 (see the review section of [backend-contract.md](../backend-contract.md#review-of-the-drafts-as-generator-input-alp-12)). The generator does not cover them.
 
 - [ ] **Response headers.** The generated types describe bodies only, so `Retry-After` (seconds, on the 503) and `Location` (on the 201 of `createCustomer`, `addAddress` and `createOrder`) have no type. The `headers` of a call result are read at run time. Provide a small helper for `Retry-After`, which warm-up uses, and keep `Location` available to tests.
+    - Done (ALP-32): every call result has the response `headers`, so `Location` is available.
+    - Left: the `Retry-After` helper (slice B).
 - [ ] **A flag-off 404 looks like an unknown id.** `advanceShipment` answers 404 with the same `Problem` and problem `type` whether the simulation flag is off or the shipment does not exist, and the API does not report the flag. A flag-aware test reads the flag state first and uses a shipment that exists, as in the example above.
 - [ ] **Caller types are in prose.** The specs say in text that `advanceShipment` and a `listOrders` call without `customerId` need the `admin` key. No machine-readable field says which key a route takes, so the test or the config chooses the caller type (`api.as('admin')`).
 - [ ] **`specVersions` is a string map.** Its keys are not typed, so the version check compares them with the spec file suffixes at run time (ALP-13).
@@ -289,9 +291,8 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 - [x] Versions: a person sets the major and the minor (`package.json` holds `MAJOR.MINOR.0`), and the release workflow sets the patch to its run number (`0.1.35`) and tags `v0.1.35`. A branch publishes a release candidate (`0.1.35-rc`) to try a change before it is released. While the major version is `0`, a breaking change may come in a minor version. Release notes come from GitHub until Phase 5 writes them from the changelog.
     - Done (ALP-38): the rule, the workflow that applies it, and `docs/publishing.md` with the steps.
     - Done (ALP-38): `0.1.9` is published and tagged `v0.1.9`, with release notes written by hand. No release candidate has been published yet.
-- [ ] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
-    - Done (ALP-38): the `tag` job of `release.yml` does it, with a unit test.
-    - Left: the first run, with the next release.
+- [x] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
+    - Done (ALP-38): the `tag` job of `release.yml` does it, with a unit test. It has not run yet. The next release is its first run, because a pull request skips that job.
 - [x] Dry run first: `npm pack` and inspect the tarball before the first real publish. It must hold built output and type declarations, with no secrets, `.env` files, `TODO.md`, test output, scratch folders or generator inputs. Published versions cannot be fully taken back.
     - Done (ALP-37): the script and the unit test that list the files of `npm pack --dry-run` and refuse anything but built output, declarations, `package.json`, the license and the README, and the clients of unregistered services.
     - Done (ALP-38): the workflow ends with `npm publish --dry-run` when "publish" is unticked, and `docs/publishing.md` says what to look for in the tarball.
@@ -327,7 +328,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
     - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
     - Done (ALP-35): the guard (a write to `prod` is blocked before any network call, a read passes, a write passes only with both parts of the unlock and is logged, `dev` and `local` are not affected, and the message names the stage and the unlock and holds no key), and the startup message.
     - Done (ALP-37): the contents of the tarball (built output and declarations only, no unregistered client, no stray file).
-    - Done (ALP-38): the version of a release and a release candidate, and the guards of the release workflow.
+    - Done (ALP-38): the version of a release and a release candidate, the guards of the release workflow, and the GitHub release it creates.
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `testclient.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 
