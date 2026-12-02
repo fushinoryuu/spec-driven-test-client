@@ -126,19 +126,28 @@ describe('the release workflow', () => {
 
         expect(version).toBeGreaterThan(-1);
         expect(steps[version]!.run).toContain('$GITHUB_RUN_NUMBER');
-        expect(steps[version]!.run).toContain('npm version "$VERSION" --no-git-tag-version');
+        expect(steps[version]!.run).not.toContain('npm version');
         expect(untagged).toBeGreaterThan(-1);
         expect(condition(steps[untagged]!.if)).toBe(`inputs.publish && ${ON_MAIN}`);
         expect(Math.max(version, untagged)).toBeLessThan(indexOfRun('npm ci'));
     });
 
-    it('runs every check of CI, and the tarball check, after the version is set and before the publish', () => {
+    it('writes the version into package.json only after the tests, which read it as it is committed, and before the package check and the publish', () => {
+        const write = indexOfRun('npm version "$VERSION" --no-git-tag-version');
         const firstPublish = Math.min(...publishSteps.map((step) => steps.indexOf(step)));
-        const version = indexOfRun('scripts/check-release.ts');
+
+        expect(write).toBeGreaterThan(-1);
+        expect(write).toBeGreaterThan(indexOfRun('npm test'));
+        expect(write).toBeLessThan(indexOfRun('npm run check:package'));
+        expect(write).toBeLessThan(firstPublish);
+    });
+
+    it('runs every check of CI, and the tarball check, before the publish', () => {
+        const firstPublish = Math.min(...publishSteps.map((step) => steps.indexOf(step)));
 
         for (const command of ['npm run lint', 'npm run format:check', 'npm run typecheck', 'npm run generate:check', 'npm test', 'npm run check:package']) {
             const index = indexOfRun(command);
-            expect(index, command).toBeGreaterThan(version);
+            expect(index, command).toBeGreaterThan(-1);
             expect(index, command).toBeLessThan(firstPublish);
         }
     });

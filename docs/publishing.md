@@ -68,7 +68,7 @@ To try a change from a branch before it is released, install its release candida
 4. **Release:** Run workflow on `main` with "Publish" ticked. The workflow:
     1. Refuses to go on from any other branch.
     2. Works out the version from `package.json` and its run number, and stops if a tag for that version already exists.
-    3. Runs lint, the format check, the typecheck, `generate:check`, the tests and `npm run check:package`.
+    3. Runs lint, the format check, the typecheck, `generate:check` and the tests. Then it writes the version into `package.json` (not committed) and runs `npm run check:package`.
     4. Publishes with provenance, only if all of those passed.
     5. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
 5. **Write the GitHub release notes by hand** on the new tag (`gh release create v0.1.35 --title v0.1.35 --notes-file <file>`, with the version from the run). Phase 5 generates them from the changelog.

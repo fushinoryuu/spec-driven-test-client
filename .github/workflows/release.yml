@@ -55,11 +55,10 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
 
-      - name: Set the version from package.json and the run number
+      - name: Work out the version from package.json and the run number
         id: version
         run: |
           VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER" ${RC:+--rc})
-          npm version "$VERSION" --no-git-tag-version
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Check that the version has no tag yet
@@ -83,6 +82,12 @@ jobs:
       - run: npm run generate:check
 
       - run: npm test
+
+      # The version is written only after the tests, because some of them read the version of package.json as it is committed.
+      - name: Write the version into the package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version
 
       - name: Build the package, install the tarball into an empty project and run one call
         run: npm run check:package
