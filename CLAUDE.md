@@ -67,7 +67,6 @@ A reviewer's findings are posted as a Jira comment on the ticket. The fixes go o
 - **Generated code is committed and never edited by hand** (decision record 0003). It lives in `src/generated/` (one folder per spec, written by `npm run generate`), is excluded from lint and format, and is included in the typecheck. A spec change shows up as a generated diff, reviewed in its own pull request.
 - **Node runs the `.ts` files directly** (Node 26, type stripping). So no enums or parameter properties, and relative imports end in `.ts`. The module system is ESM with NodeNext. The Node version is in `.nvmrc`.
 - **TypeScript stays on `~6.0.3`** until typescript-eslint supports 7. Dependabot ignores the major bump. `@types/node` follows the Node pin.
-- **The `minimatch` override** in the root `package.json` stays until the packages that need it release fixes. Drop it then, and run `npm audit`.
 - **The `cross-spawn` override** is there because `@hey-api/shared` pins a version with a known command injection (GHSA-ghv9-86vm-4v8m). Drop it when `@hey-api/shared` asks for 7.1.0 or later, and run `npm audit`.
 - **Stage values live in `config/environments.ts`.** Do not write a stage name or a base URL inline. The stages are `dev`, `prod` and `local` (the mocks).
 - **API keys** are read from `TESTCLIENT_<STAGE>_<CALLER>_API_KEY` environment variables (for example `TESTCLIENT_DEV_TESTS_API_KEY`), sent only where needed and never printed. Never load the `services` key. A `.env` file is untracked.
