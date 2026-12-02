@@ -60,34 +60,41 @@ To try a change from a branch before it is released, install its release candida
 2. Create a granular access token on npmjs.com with read and write permission for packages, the "bypass 2FA" option (a workflow cannot type a code), and an expiry (90 days is the longest npm allows). The form on npmjs.com lists only packages that exist, so until the first publish the token cannot be limited to this one. Limit it to this package for the next token.
 3. Add it to the repository as the secret `NPM_TOKEN` (Settings, Secrets and variables, Actions). It is never written in a file, a commit, a pull request or a log. The workflow gives it to the publish step only.
 
+**This way of logging in ends in January 2027.** [npm will remove](https://docs.npmjs.com/about-access-tokens) publishing new versions directly with a granular token that bypasses 2FA (checked on 2026-12-02, no day is given). The first publish has to happen before then, and so does the [switch to trusted publishing](#switching-to-trusted-publishing) (ALP-39).
+
 **For every release:**
 
 1. **Choose the major and the minor.** Most releases need no change: `package.json` stays at `0.1.0` and the run number makes a new patch version. To start a new minor or major version, change it in a pull request with `npm version 0.2.0 --no-git-tag-version` (it updates `package.json` and `package-lock.json`), and merge it. The patch in the file stays `0`. The workflow refuses any other value.
-2. **Look at the tarball** (the dry run, below).
+2. **Look at the tarball** ([the dry run](#the-dry-run), below).
 3. **Rehearse the workflow:** Actions, Release, Run workflow, on `main`, with "Publish" unticked. It runs every step and ends with `npm publish --dry-run`, so nothing is published.
-4. **Release:** Run workflow on `main` with "Publish" ticked. The workflow:
-    1. Refuses to go on from any other branch.
-    2. Works out the version from `package.json` and its run number, and stops if a tag for that version already exists.
-    3. Runs lint, the format check, the typecheck, `generate:check` and the tests. Then it writes the version into `package.json` (not committed) and runs `npm run check:package`.
-    4. Publishes with provenance, only if all of those passed.
-    5. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
+4. **Release:** Run workflow on `main` with "Publish" ticked. Check the branch in the menu before you start: on any other branch the same switch publishes a public [release candidate](#release-candidates). The workflow:
+    1. Works out the version from `package.json` and its run number, and stops if a tag for that version already exists.
+    2. Runs lint, the format check, the typecheck, `generate:check` and the tests. Then it writes the version into `package.json` (not committed) and runs `npm run check:package`.
+    3. Publishes with provenance, only if all of those passed.
+    4. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
 5. **Write the GitHub release notes by hand** on the new tag (`gh release create v0.1.35 --title v0.1.35 --notes-file <file>`, with the version from the run). Phase 5 generates them from the changelog.
 6. **Check the published version** from an empty project: `npm install spec-driven-test-client@<version>`, typecheck a call such as `testclient.ordersService.v0.operations.getVersion()`, and run `npm audit signatures` to see the provenance. Then tell the backend project the package name, the install command and the version.
 
-**A release candidate** (to try a change before it is released). Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no release notes. npm never gives the `latest` tag to a version with `-rc`, which is why `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
+### Release candidates
+
+A release candidate is for trying a change before it is released. Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no release notes. Because it is published with the tag `rc`, it does not move `latest`, so `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
+
+**The first publish must be a final version from `main`.** npm may give the very first version of a new package the `latest` tag, whatever tag it was published with. npm's documentation does not say, and it was not tested. So the workflow refuses to publish a release candidate while the package is not found on npm.
 
 - **It is public and permanent.** Anyone can install it, it shows in the list of versions, and its number cannot be used again. Within 72 hours, and if no other package depends on it, `npm unpublish spec-driven-test-client@0.1.35-rc` removes it. Otherwise run `npm deprecate` on it, for example once the change is released.
 - **A branch can read the token.** A workflow started from any branch runs the copy of the workflow on that branch, and it can read `NPM_TOKEN`. That is fine while you are the only one who can push branches. If more people get write access, move the token to a GitHub environment that needs approval, or limits the branches, before they do.
 - **The release from `main` is a different version.** The run number is part of it, so the final release of the same change is `0.1.40`, not `0.1.35`. A final release is always newer than the release candidates before it.
 
-**The dry run.** To look at the tarball by hand, run `npm run build` and then `npm pack --dry-run --ignore-scripts`. It must list only built `.js` and `.d.ts` files in `dist/src/` and `dist/config/`, `package.json`, `LICENSE` and `README.md`. Check for yourself that no `TODO.md`, key, `.env` or scratch file is there, because a published version is public and cannot be fully taken back. `npm run check:package` runs the same check, and then installs the tarball into an empty project.
+### The dry run
+
+To look at the tarball by hand, run `npm run build` and then `npm pack --dry-run --ignore-scripts`. It must list only built `.js` and `.d.ts` files in `dist/src/` and `dist/config/`, `package.json`, `LICENSE` and `README.md`. Check for yourself that no `TODO.md`, key, `.env` or scratch file is there, because a published version is public and cannot be fully taken back. `npm run check:package` runs the same check, and then installs the tarball into an empty project.
 
 ## If the publish fails
 
 Look at which step of the Release run failed.
 
-- **A step before the publish** (the branch, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on `main` and start a new run. It has a new run number, so the version skips a number, which is fine.
-- **The publish step** (a `401` or `403` from the registry, a token that expired, a name that npm refuses): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
+- **A step before the publish** (the ref, a release candidate before the first release, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on the branch you ran and start a new run. It has a new run number, so the version skips a number, which is fine.
+- **The publish step** (a `401` or `403` from the registry, a token that expired, a name that npm refuses, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
 - **The publish worked but the tag job failed:** the version is on npm and has no tag. Use "Re-run failed jobs" on the same run, which runs only the tag job. Or tag by hand: `git tag v<version> <sha> && git push origin v<version>`, with the commit that the run used. Do not start a new run, because it would publish another version.
 - **The version was published but is wrong:** the number can never be used again, even after an unpublish. Start a new run with the fix, which publishes the next patch version. Within 72 hours of the publish, and if no other package depends on it, `npm unpublish spec-driven-test-client@<version>` removes it. Otherwise run `npm deprecate spec-driven-test-client@<version> "<what to use instead>"`. The provenance statement stays in the public log.
 - **Only the GitHub release is missing:** create it by hand. The package does not depend on it.
@@ -98,7 +105,7 @@ The publish step fails with a message about the name (for example, that it is to
 
 ## Switching to trusted publishing
 
-A token expires, and trusted publishing needs none. After the first publish:
+A token expires, trusted publishing needs none, and npm ends direct publishing with this kind of token in January 2027. Do this right after the first publish, and before then (ALP-39):
 
 1. On npmjs.com, open the package, Settings, Trusted Publisher, GitHub Actions. Enter the owner `fushinoryuu`, the repository `spec-driven-test-client` and the workflow file name `release.yml`, and allow `npm publish` (a configuration created after 2026-09-03 permits staged publishing only unless you allow it). It must complete its first publish within 2 days.
 2. Remove `env: NODE_AUTH_TOKEN: ...` from the Publish step of [release.yml](../.github/workflows/release.yml), and update the test in [tests/unit/pipeline/release.test.ts](../tests/unit/pipeline/release.test.ts) that expects it.
