@@ -149,7 +149,12 @@ describe('the release workflow', () => {
             const index = indexOfRun(command);
             expect(index, command).toBeGreaterThan(-1);
             expect(index, command).toBeLessThan(firstPublish);
+            expect(steps[index]!.if, command).toBeUndefined();
         }
+    });
+
+    it('lets no step or job fail without failing the run, so a failed check or guard stops the publish', () => {
+        expect(JSON.stringify(workflow)).not.toContain('continue-on-error');
     });
 
     it('gives the registry credential to the publish step alone, from a repository secret, and names no secret anywhere else', () => {
