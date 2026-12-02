@@ -4,10 +4,10 @@ How the package is built, checked and published. The registry is public npm, and
 
 ## The package
 
-- **Name:** `spec-driven-test-client`, on the public registry (`https://registry.npmjs.org`). If npm refuses the unscoped name at the first publish, the fallback is `@fushinoryuu/spec-driven-test-client`. See [If npm refuses the name](#if-npm-refuses-the-name).
+- **Name:** `spec-driven-test-client`, on the public registry (`https://registry.npmjs.org`). npm accepted the unscoped name, so the fallback `@fushinoryuu/spec-driven-test-client` was not needed.
 - **License:** `GPL-3.0-only`. It is public with the package.
 - **Versions:** a person sets the major and the minor, and the release workflow sets the patch to its own run number, so a version looks like `0.1.35`. `package.json` holds `MAJOR.MINOR.0` (`0.1.0` today), and the workflow writes the real version into the package it builds, without committing it. A final release is tagged `v0.1.35` by the workflow. A release candidate from a branch is `0.1.35-rc` and has no tag. Every run of the workflow counts, a dry run and a pull request run too, so the patch numbers have gaps. While the major version is `0`, a breaking change may come in a minor version. The spec-diff rules and the changelog arrive with Phase 5.
-- **First version:** `0.1.<run number>`, with the Orders service only. It is not `0.1.0`, because the dry runs before it use run numbers.
+- **First version:** `0.1.9`, published on 2026-12-02, with the Orders service only. It is not `0.1.0`, because the runs of the workflow before it used the earlier numbers.
 
 ## What the package holds
 
@@ -45,10 +45,10 @@ The list of files in step 2 is also a unit test ([tests/unit/pipeline/package.te
 ## How a project installs it
 
 ```sh
-npm install --save-dev --save-exact spec-driven-test-client
+npm install --save-dev spec-driven-test-client
 ```
 
-`--save-exact` pins the version that npm picks, because a minor version may break a project while the major version is `0`. To choose one, add it: `spec-driven-test-client@0.1.35`. Then the project reads the variables in the [README](../README.md#environment-variables) and calls `testclient.ordersService.v1.orders.createOrder(...)`. The package needs no registry setting, no token and no `@types/node`. Node 26 or newer is what `engines` says.
+npm saves a range such as `^0.1.9` in `package.json`, and the lockfile fixes the version. While the major version is `0`, a minor version may break a project, and that range takes newer `0.1` versions and never `0.2.0`. To choose a version, add it: `spec-driven-test-client@0.1.9`. Then the project reads the variables in the [README](../README.md#environment-variables) and calls `testclient.ordersService.v1.orders.createOrder(...)`. The package needs no registry setting, no token and no `@types/node`. Node 26 or newer is what `engines` says.
 
 To try a change from a branch before it is released, install its release candidate: `npm install --save-dev --save-exact spec-driven-test-client@rc` for the newest one, or `spec-driven-test-client@0.1.35-rc` for a given one. A plain `npm install spec-driven-test-client` never picks a release candidate.
 
@@ -60,7 +60,7 @@ To try a change from a branch before it is released, install its release candida
 2. Create a granular access token on npmjs.com with read and write permission for packages, the "bypass 2FA" option (a workflow cannot type a code), and an expiry (90 days is the longest npm allows). The form on npmjs.com lists only packages that exist, so until the first publish the token cannot be limited to this one. Limit it to this package for the next token.
 3. Add it to the repository as the secret `NPM_TOKEN` (Settings, Secrets and variables, Actions). It is never written in a file, a commit, a pull request or a log. The workflow gives it to the publish step only.
 
-**This way of logging in ends in January 2027.** [npm will remove](https://docs.npmjs.com/about-access-tokens) publishing new versions directly with a granular token that bypasses 2FA (checked on 2026-12-02, no day is given). The first publish has to happen before then, and so does the [switch to trusted publishing](#switching-to-trusted-publishing) (ALP-39).
+**This way of logging in ends in January 2027.** [npm will remove](https://docs.npmjs.com/about-access-tokens) publishing new versions directly with a granular token that bypasses 2FA (checked on 2026-12-02, no day is given). The [switch to trusted publishing](#switching-to-trusted-publishing) (ALP-39) has to happen before then.
 
 **For every release:**
 
@@ -73,7 +73,7 @@ To try a change from a branch before it is released, install its release candida
     3. Publishes with provenance, only if all of those passed.
     4. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
 5. **Write the GitHub release notes by hand** on the new tag (`gh release create v0.1.35 --title v0.1.35 --notes-file <file>`, with the version from the run). Phase 5 generates them from the changelog.
-6. **Check the published version** from an empty project: `npm install spec-driven-test-client@<version>`, typecheck a call such as `testclient.ordersService.v0.operations.getVersion()`, and run `npm audit signatures` to see the provenance. Then tell the backend project the package name, the install command and the version.
+6. **Check the published version** from an empty project. The registry can take a few minutes to show it (the publish step logs "Your package is being processed"). Run `npm install spec-driven-test-client@<version>`, typecheck a call such as `testclient.ordersService.v0.operations.getVersion()`, and run `npm audit signatures` to see the provenance. Then tell the backend project the package name, the install command and the version.
 
 ### Release candidates
 
@@ -94,14 +94,17 @@ To look at the tarball by hand, run `npm run build` and then `npm pack --dry-run
 Look at which step of the Release run failed.
 
 - **A step before the publish** (the ref, a release candidate before the first release, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on the branch you ran and start a new run. It has a new run number, so the version skips a number, which is fine.
-- **The publish step** (a `401` or `403` from the registry, a token that expired, a name that npm refuses, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
+- **The publish step** (a `401` or `403` from the registry, a token that expired, `EOTP`, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
+- **The publish step says `EOTP`** ("This operation requires a one-time password"): the token was made without the "bypass 2FA" option. Create a new token with it, put it in `NPM_TOKEN`, use "Re-run failed jobs", and revoke the old token on npmjs.com.
 - **The publish worked but the tag job failed:** the version is on npm and has no tag. Use "Re-run failed jobs" on the same run, which runs only the tag job. Or tag by hand: `git tag v<version> <sha> && git push origin v<version>`, with the commit that the run used. Do not start a new run, because it would publish another version.
 - **The version was published but is wrong:** the number can never be used again, even after an unpublish. Start a new run with the fix, which publishes the next patch version. Within 72 hours of the publish, and if no other package depends on it, `npm unpublish spec-driven-test-client@<version>` removes it. Otherwise run `npm deprecate spec-driven-test-client@<version> "<what to use instead>"`. The provenance statement stays in the public log.
 - **Only the GitHub release is missing:** create it by hand. The package does not depend on it.
 
-## If npm refuses the name
+## The `0.0.0-stage` version
 
-The publish step fails with a message about the name (for example, that it is too similar to an existing package). Nothing was published. Change the name to `@fushinoryuu/spec-driven-test-client` in a pull request, which touches `package.json`, the README and the docs and code comments that name the package ([decision record 0006](decisions/0006-publish-target.md)). `publishConfig.access` is already `public`, which a scoped package needs, and `npm run check:package` reads the name from `package.json`. Then follow [Cutting a release](#cutting-a-release) again.
+The list of versions on npm holds `0.0.0-stage` besides the releases. The workflow did not ask for it. npm created it on 2026-12-02 while it took in the first publish: it is dated inside the publish step, and `0.1.9` appeared about three minutes later. npm describes it as a "Temporary package placeholder for staged publishing". It holds a stub `package.json` and a README, and no code. npm's documentation was not found to mention it.
+
+It does no harm: `latest` is a release, and because it is a prerelease, a plain install and a version range do not pick it. `npm unpublish spec-driven-test-client@0.0.0-stage` printed success on 2026-12-02, and the registry still listed it afterwards. If it stays, `npm deprecate` marks it. Never use `npm unpublish --force` on the package, which removes every version.
 
 ## Switching to trusted publishing
 

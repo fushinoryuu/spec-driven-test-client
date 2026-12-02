@@ -2,7 +2,7 @@
 
 - Status: Accepted. Public npm, confirmed on 2026-12-01 (ALP-38), before the first publish.
 - Date: 2026-10-30
-- Updated: 2026-12-01 (ALP-38). The choice is confirmed with the facts of that day, and the way the release workflow logs in is decided. 2026-11-29 (ALP-31): the name, the fallback and the license were decided, and the first publish became slice A. 2026-11-09: publishing moved from Phase 5 to Phase 3.
+- Updated: 2026-12-02 (ALP-38). `0.1.9` was published, and npm accepted the unscoped name. 2026-12-01 (ALP-38). The choice is confirmed with the facts of that day, and the way the release workflow logs in is decided. 2026-11-29 (ALP-31): the name, the fallback and the license were decided, and the first publish became slice A. 2026-11-09: publishing moved from Phase 5 to Phase 3.
 
 ## Context
 
@@ -19,7 +19,7 @@ The first publish moved from Phase 5 to Phase 3. Publishing is then exercised ea
 
 **Public npm.**
 
-- **The name is `spec-driven-test-client`**, unscoped, so people can find it by search. If npm refuses the unscoped name at publish time (it can refuse a name too close to an existing one), the fallback is `@fushinoryuu/spec-driven-test-client`, and `docs/publishing.md` lists what changes with it.
+- **The name is `spec-driven-test-client`**, unscoped, so people can find it by search. npm accepted it at the first publish, so the fallback `@fushinoryuu/spec-driven-test-client`, kept in case npm refused a name too close to an existing one, was not needed.
 - **The license is `GPL-3.0-only`**, and the maintainer accepts that it is public with the package.
 - **The first publish is `0.1.x`, with the Orders service only** (slice A in the [roadmap](../ROADMAP.md#slices), decision record 0004).
 - **A person sets the major and the minor version, and the release workflow sets the patch to its run number** (`0.1.35`), the way the maintainer's other packages are versioned. `package.json` holds `MAJOR.MINOR.0`. The workflow also creates the tag `v<version>`, after the publish worked, so a tag can never differ from the published version. It is started by hand with a "publish" switch, and on `main` it publishes the final version. Phase 5 decides how the spec diff sets the major and the minor (decision record 0012).
@@ -42,5 +42,4 @@ The first publish moved from Phase 5 to Phase 3. Publishing is then exercised ea
 - A release candidate is public and permanent, like any version, and the token can be read by a workflow that runs from any branch. Both are fine for one maintainer, and the second one needs an environment with an approval before more people can push branches ([docs/publishing.md](../publishing.md#cutting-a-release)).
 - The token stops being able to publish in January 2027. The first publish and the switch to trusted publishing (ALP-39) happen before then.
 - The token expires. A release after it expires fails at the publish step, with nothing published, and the fix is a new token in the secret ([docs/publishing.md](../publishing.md#if-the-publish-fails)).
-- If npm refuses the unscoped name, the package name changes to `@fushinoryuu/spec-driven-test-client`, which touches `package.json`, the README and the docs and code comments that name the package. The empty-project check reads the name from `package.json`.
 - If the registry ever changes, this record is superseded by a new one, because a published name stays on npm.
