@@ -6,7 +6,7 @@ name: Release
 # - On main it releases the final version: the major and minor of package.json and the run number of this workflow as the patch, such as 0.1.35.
 #   It is published as the `latest` version. After the publish succeeds, the workflow tags the commit v0.1.35.
 # - On any other branch it publishes a release candidate, such as 0.1.35-rc, as the `rc` version. It is never `latest` and it gets no git tag. A
-#   project installs it with spec-driven-test-client@rc to try a change before it is released.
+#   project installs it with spec-driven-test-client@rc to try a change before it is released. The first publish of all must be from main.
 # Without "publish", and on a pull request that changes this file, it runs every step but ends with `npm publish --dry-run`.
 
 on:
@@ -54,6 +54,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
+
+      # npm may give the first version of a new package the `latest` tag, whatever tag it is published with. So a release candidate waits
+      # until a final version is out. The step also stops when npm cannot be reached.
+      - name: Refuse a release candidate while the package is not on npm
+        if: inputs.publish && github.ref != 'refs/heads/main'
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          if ! npm view "$NAME" version > /dev/null; then
+            echo "::error::$NAME was not found on npm. Publish the first version from main, then publish release candidates."
+            exit 1
+          fi
 
       - name: Work out the version from package.json and the run number
         id: version

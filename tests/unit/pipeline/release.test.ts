@@ -73,8 +73,8 @@ describe('scripts/check-release.ts', () => {
     });
 });
 
-type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
-type Job = { needs?: string; if?: string; env?: Record<string, string>; permissions: Record<string, string>; steps: Step[] };
+type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
+type Job = { needs?: string; if?: string; env?: Record<string, string>; outputs?: Record<string, string>; permissions: Record<string, string>; steps: Step[] };
 
 const WORKFLOW_PATH = path.join(ROOT, '.github', 'workflows', 'release.yml');
 const workflowText = await readFile(WORKFLOW_PATH, 'utf8');
@@ -152,13 +152,40 @@ describe('the release workflow', () => {
         }
     });
 
-    it('gives the registry credential to the publish step alone, from a repository secret', () => {
+    it('gives the registry credential to the publish step alone, from a repository secret, and names no secret anywhere else', () => {
         const real = publishSteps.find((step) => !step.run?.includes('--dry-run'))!;
-        const others = [...steps.filter((step) => step !== real), ...tag.steps];
+        // The whole workflow without the env of the publish step: the env of the workflow and of each job, every other step, and `secrets: inherit`.
+        const elsewhere = JSON.stringify(workflow, (_key, value: unknown) => (value === real.env ? undefined : value));
 
         expect(real.env).toEqual({ NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' });
-        expect(JSON.stringify(others)).not.toMatch(/NODE_AUTH_TOKEN|secrets\./);
+        expect(elsewhere).not.toMatch(/NODE_AUTH_TOKEN|\bsecrets\b/);
         expect(workflowText).not.toMatch(/npm_[A-Za-z0-9]{20,}/);
+    });
+
+    it('fails the run when the tag of a final version exists', () => {
+        const check = steps[indexOfRun('ls-remote --exit-code --tags')]!;
+
+        expect(check.env).toEqual({ VERSION: '${{ steps.version.outputs.version }}' });
+        expect(check.run).toContain('if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"');
+        expect(check.run).toMatch(/then\s[\s\S]*exit 1[\s\S]*fi/);
+    });
+
+    it('hands the version of the release job to the tag job', () => {
+        const version = steps[indexOfRun('scripts/check-release.ts')]!;
+
+        expect(version.id).toBe('version');
+        expect(version.run).toContain('echo "version=$VERSION" >> "$GITHUB_OUTPUT"');
+        expect(release.outputs).toEqual({ version: '${{ steps.version.outputs.version }}' });
+    });
+
+    it('refuses a release candidate while the package is not on npm, so the first publish is a final version from main', () => {
+        const guard = indexOfRun('npm view "$NAME" version');
+
+        expect(guard).toBeGreaterThan(-1);
+        expect(condition(steps[guard]!.if)).toBe("inputs.publish && github.ref != 'refs/heads/main'");
+        expect(steps[guard]!.run).toContain('if ! npm view "$NAME" version');
+        expect(steps[guard]!.run).toMatch(/then\s[\s\S]*exit 1[\s\S]*fi/);
+        expect(guard).toBeLessThan(indexOfRun('npm ci'));
     });
 
     it('keeps the release job read-only, with the identity token that provenance needs, and gives write access to the tag job alone', () => {
