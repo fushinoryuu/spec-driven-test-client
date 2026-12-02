@@ -67,7 +67,8 @@
   },
   "overrides": {
     "minimatch": "^11.0.10",
-    "js-yaml": "^4.3.2"
+    "js-yaml": "^4.3.2",
+    "cross-spawn": "^7.1.2"
   },
   "allowScripts": {
     "fsevents": false
