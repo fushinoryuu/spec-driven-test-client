@@ -6,7 +6,7 @@ How the package is built, checked and published. The registry is public npm, and
 
 - **Name:** `spec-driven-test-client`, on the public registry (`https://registry.npmjs.org`). If npm refuses the unscoped name at the first publish, the fallback is `@fushinoryuu/spec-driven-test-client`. See [If npm refuses the name](#if-npm-refuses-the-name).
 - **License:** `GPL-3.0-only`. It is public with the package.
-- **Versions:** a person sets the major and the minor, and the release workflow sets the patch to its own run number, so a version looks like `0.1.35`. `package.json` holds `MAJOR.MINOR.0` (`0.1.0` today), and the workflow writes the real version into the package it builds, without committing it. The workflow then tags the commit `v0.1.35`. Every run of the workflow counts, a dry run and a pull request run too, so the patch numbers have gaps. While the major version is `0`, a breaking change may come in a minor version. The spec-diff rules and the changelog arrive with Phase 5.
+- **Versions:** a person sets the major and the minor, and the release workflow sets the patch to its own run number, so a version looks like `0.1.35`. `package.json` holds `MAJOR.MINOR.0` (`0.1.0` today), and the workflow writes the real version into the package it builds, without committing it. A final release is tagged `v0.1.35` by the workflow. A release candidate from a branch is `0.1.35-rc` and has no tag. Every run of the workflow counts, a dry run and a pull request run too, so the patch numbers have gaps. While the major version is `0`, a breaking change may come in a minor version. The spec-diff rules and the changelog arrive with Phase 5.
 - **First version:** `0.1.<run number>`, with the Orders service only. It is not `0.1.0`, because the dry runs before it use run numbers.
 
 ## What the package holds
@@ -50,6 +50,8 @@ npm install --save-dev --save-exact spec-driven-test-client
 
 `--save-exact` pins the version that npm picks, because a minor version may break a project while the major version is `0`. To choose one, add it: `spec-driven-test-client@0.1.35`. Then the project reads the variables in the [README](../README.md#environment-variables) and calls `testclient.ordersService.v1.orders.createOrder(...)`. The package needs no registry setting, no token and no `@types/node`. Node 26 or newer is what `engines` says.
 
+To try a change from a branch before it is released, install its release candidate: `npm install --save-dev --save-exact spec-driven-test-client@rc` for the newest one, or `spec-driven-test-client@0.1.35-rc` for a given one. A plain `npm install spec-driven-test-client` never picks a release candidate.
+
 ## Cutting a release
 
 **Once, before the first release** (the maintainer):
@@ -71,6 +73,12 @@ npm install --save-dev --save-exact spec-driven-test-client
     5. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
 5. **Write the GitHub release notes by hand** on the new tag (`gh release create v0.1.35 --title v0.1.35 --notes-file <file>`, with the version from the run). Phase 5 generates them from the changelog.
 6. **Check the published version** from an empty project: `npm install spec-driven-test-client@<version>`, typecheck a call such as `testclient.ordersService.v0.operations.getVersion()`, and run `npm audit signatures` to see the provenance. Then tell the backend project the package name, the install command and the version.
+
+**A release candidate** (to try a change before it is released). Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no release notes. npm never gives the `latest` tag to a version with `-rc`, which is why `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
+
+- **It is public and permanent.** Anyone can install it, it shows in the list of versions, and its number cannot be used again. Within 72 hours, and if no other package depends on it, `npm unpublish spec-driven-test-client@0.1.35-rc` removes it. Otherwise run `npm deprecate` on it, for example once the change is released.
+- **A branch can read the token.** A workflow started from any branch runs the copy of the workflow on that branch, and it can read `NPM_TOKEN`. That is fine while you are the only one who can push branches. If more people get write access, move the token to a GitHub environment that needs approval, or limits the branches, before they do.
+- **The release from `main` is a different version.** The run number is part of it, so the final release of the same change is `0.1.40`, not `0.1.35`. A final release is always newer than the release candidates before it.
 
 **The dry run.** To look at the tarball by hand, run `npm run build` and then `npm pack --dry-run --ignore-scripts`. It must list only built `.js` and `.d.ts` files in `dist/src/` and `dist/config/`, `package.json`, `LICENSE` and `README.md`. Check for yourself that no `TODO.md`, key, `.env` or scratch file is there, because a published version is public and cannot be fully taken back. `npm run check:package` runs the same check, and then installs the tarball into an empty project.
 

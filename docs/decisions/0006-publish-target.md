@@ -23,6 +23,7 @@ The first publish moved from Phase 5 to Phase 3. Publishing is then exercised ea
 - **The license is `GPL-3.0-only`**, and the maintainer accepts that it is public with the package.
 - **The first publish is `0.1.x`, with the Orders service only** (slice A in the [roadmap](../ROADMAP.md#slices), decision record 0004).
 - **A person sets the major and the minor version, and the release workflow sets the patch to its run number** (`0.1.35`), the way the maintainer's other packages are versioned. `package.json` holds `MAJOR.MINOR.0`. The workflow also creates the tag `v<version>`, after the publish worked, so a tag can never differ from the published version. It is started by hand, on `main`, with a "publish" switch. Phase 5 decides how the spec diff sets the major and the minor (decision record 0012).
+- **A branch can publish a release candidate** (`0.1.35-rc`, the same run-number patch), with the npm tag `rc` and no git tag, so a change to the library can be tried in a project before it is released. A release from `main` is the final version and the `latest` one. The maintainer did this at work, and it is why the patch is automatic.
 - **The release workflow logs in with a granular npm token, kept in the repository secret `NPM_TOKEN`, for the first publish.** After the first publish, the maintainer sets up trusted publishing on npmjs.com, deletes the token and removes one line from the workflow ([docs/publishing.md](../publishing.md#switching-to-trusted-publishing)). Provenance is generated either way.
 
 ## Facts checked on 2026-12-01
@@ -37,6 +38,7 @@ The first publish moved from Phase 5 to Phase 3. Publishing is then exercised ea
 ## Consequences
 
 - Everything in the tarball is public. Before the first publish, the maintainer checks the tarball by hand (a dry run), and the release workflow runs the tarball check (`npm run check:package`).
+- A release candidate is public and permanent, like any version, and the token can be read by a workflow that runs from any branch. Both are fine for one maintainer, and the second one needs an environment with an approval before more people can push branches ([docs/publishing.md](../publishing.md#cutting-a-release)).
 - The token expires. A release after it expires fails at the publish step, with nothing published, and the fix is a new token in the secret ([docs/publishing.md](../publishing.md#if-the-publish-fails)).
 - If npm refuses the unscoped name, the package name changes to `@fushinoryuu/spec-driven-test-client`, which touches `package.json`, the README and the docs and code comments that name the package. The empty-project check reads the name from `package.json`.
 - If the registry ever changes, this record is superseded by a new one, because a published name stays on npm.
