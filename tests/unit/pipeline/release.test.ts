@@ -9,7 +9,7 @@ import { ROOT } from './helpers.ts';
 
 // The release: how the version is worked out, and the shape of the workflow that publishes. The workflow itself runs on GitHub, so what can be
 // tested here is what it is allowed to do: publish only on request, a final version only from main and a release candidate (never `latest`) from
-// any other branch, only after the other checks, with the credential in the publish step alone, and tag the commit only after a final publish worked. Starting a Node process takes a moment, so the timeouts are long.
+// any other branch, only after the other checks, with the credential in the publish step alone, and create the GitHub release and its tag only after a final publish worked. Starting a Node process takes a moment, so the timeouts are long.
 vi.setConfig({ testTimeout: 30_000 });
 
 const run = promisify(execFile);
@@ -199,12 +199,21 @@ describe('the release workflow', () => {
         expect(tag.permissions).toEqual({ contents: 'write' });
     });
 
-    it('tags the commit with the published version only for a final release from main, and only after the release job passed', () => {
+    it('creates the GitHub release and its tag only for a final release from main, and only after the release job passed', () => {
         expect(tag.needs).toBe('release');
         expect(condition(tag.if)).toBe(`inputs.publish && ${ON_MAIN}`);
         expect(tag.steps).toHaveLength(1);
         expect(tag.steps[0]!.env).toMatchObject({ VERSION: '${{ needs.release.outputs.version }}' });
-        expect(tag.steps[0]!.run).toContain('refs/tags/v$VERSION');
-        expect(tag.steps[0]!.run).toContain('$GITHUB_SHA');
+    });
+
+    it('makes the release of the published version on the commit that was published, with generated notes, in one command', () => {
+        const command = tag.steps[0]!.run!;
+
+        expect(command).toMatch(/^gh release create "v\$VERSION" /);
+        expect(command).toContain('--target "$GITHUB_SHA"');
+        expect(command).toContain('--generate-notes');
+        // The tag job has no checkout, so gh cannot work out the repository by itself.
+        expect(command).toContain('--repo "$GITHUB_REPOSITORY"');
+        expect(command).not.toMatch(/--draft|--prerelease/);
     });
 });

@@ -156,6 +156,9 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Left: the per-test marker (slice C) and the refusal in global setup (slices C and E).
 - [x] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published (slice A)
     - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` at `0.1.0` and no longer private. The patch of a release is the run number of the workflow, the workflow makes the tag, and a branch can publish a `-rc` release candidate. `0.1.9`, the first version, was published on 2026-12-02.
+- [ ] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
+    - Done (ALP-38): the `tag` job of `release.yml` does it, with a unit test.
+    - Left: the first run, with the next release.
 - [ ] The release workflow publishes with npm trusted publishing and no token, before npm ends publishing with the current token in January 2027 (slice A, ALP-39)
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 
@@ -182,7 +185,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [ ] Semver rules driven by spec diff, changelog entry per release (after slice E)
 - [ ] Release workflow finished (next version from the spec diff, GitHub release from the changelog entry) and an example consumer project that installs the published package. The build and the first `0.x` publish are slice A (slice E: the example consumer; after slice E: the finished release workflow)
     - Done (ALP-38): the release workflow that slice A needs, with the major and minor set by hand and the run number as the patch.
-    - Left: the example consumer (slice E), and the next version from the spec diff and the GitHub release from the changelog (after slice E).
+    - Left: the example consumer (slice E), and the next version from the spec diff and the release notes from the changelog (after slice E).
 - [ ] Generator upgrade workflow: separate pull requests, drift check on the hey-api version and `openapi-ts.config.mjs`, tooling entries in the changelog (after slice E)
 - [ ] Scripted demo: v1.0.0, v1.1.0 (non-breaking), `v2` added beside `v1` (non-breaking for the library), then `v1` retired (breaking) (after slice E)
 

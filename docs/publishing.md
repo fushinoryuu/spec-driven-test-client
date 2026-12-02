@@ -6,7 +6,7 @@ How the package is built, checked and published. The registry is public npm, and
 
 - **Name:** `spec-driven-test-client`, on the public registry (`https://registry.npmjs.org`). npm accepted the unscoped name, so the fallback `@fushinoryuu/spec-driven-test-client` was not needed.
 - **License:** `GPL-3.0-only`. It is public with the package.
-- **Versions:** a person sets the major and the minor, and the release workflow sets the patch to its own run number, so a version looks like `0.1.35`. `package.json` holds `MAJOR.MINOR.0` (`0.1.0` today), and the workflow writes the real version into the package it builds, without committing it. A final release is tagged `v0.1.35` by the workflow. A release candidate from a branch is `0.1.35-rc` and has no tag. Every run of the workflow counts, a dry run and a pull request run too, so the patch numbers have gaps. While the major version is `0`, a breaking change may come in a minor version. The spec-diff rules and the changelog arrive with Phase 5.
+- **Versions:** a person sets the major and the minor, and the release workflow sets the patch to its own run number, so a version looks like `0.1.35`. `package.json` holds `MAJOR.MINOR.0` (`0.1.0` today), and the workflow writes the real version into the package it builds, without committing it. For a final release the workflow creates the GitHub release `v0.1.35` and its tag. A release candidate from a branch is `0.1.35-rc` and has neither. Every run of the workflow counts, a dry run and a pull request run too, so the patch numbers have gaps. While the major version is `0`, a breaking change may come in a minor version. The spec-diff rules and the changelog arrive with Phase 5.
 - **First version:** `0.1.9`, published on 2026-12-02, with the Orders service only. It is not `0.1.0`, because the runs of the workflow before it used the earlier numbers.
 
 ## What the package holds
@@ -71,13 +71,13 @@ To try a change from a branch before it is released, install its release candida
     1. Works out the version from `package.json` and its run number, and stops if a tag for that version already exists.
     2. Runs lint, the format check, the typecheck, `generate:check` and the tests. Then it writes the version into `package.json` (not committed) and runs `npm run check:package`.
     3. Publishes with provenance, only if all of those passed.
-    4. Tags the commit `v<version>`, in a second job that starts only after the publish worked.
-5. **Write the GitHub release notes by hand** on the new tag (`gh release create v0.1.35 --title v0.1.35 --notes-file <file>`, with the version from the run). Phase 5 generates them from the changelog.
+    4. Creates the GitHub release `v<version>` and its tag on the commit, in a second job that starts only after the publish worked. GitHub generates the notes from the pull requests merged since the last release.
+5. **Read the release notes** on GitHub, and edit them there if a user of the package needs more than the list of pull requests. The notes of `0.1.9` were written by hand. Phase 5 writes them from the changelog.
 6. **Check the published version** from an empty project. The registry can take a few minutes to show it (the publish step logs "Your package is being processed"). Run `npm install spec-driven-test-client@<version>`, typecheck a call such as `testclient.ordersService.v0.operations.getVersion()`, and run `npm audit signatures` to see the provenance. Then tell the backend project the package name, the install command and the version.
 
 ### Release candidates
 
-A release candidate is for trying a change before it is released. Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no release notes. Because it is published with the tag `rc`, it does not move `latest`, so `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
+A release candidate is for trying a change before it is released. Run the workflow on the branch with "Publish" ticked. It runs every check, including the package check, and publishes `MAJOR.MINOR.<run number>-rc`, such as `0.1.35-rc`, with the npm tag `rc` and with provenance. It gets no git tag and no GitHub release. Because it is published with the tag `rc`, it does not move `latest`, so `npm install spec-driven-test-client` still gets the last final version. The workflow passes `--tag rc` on every branch run, because npm refuses a prerelease version without a tag.
 
 **The first publish must be a final version from `main`.** npm may give the very first version of a new package the `latest` tag, whatever tag it was published with. npm's documentation does not say, and it was not tested. So the workflow refuses to publish a release candidate while the package is not found on npm.
 
@@ -96,9 +96,9 @@ Look at which step of the Release run failed.
 - **A step before the publish** (the ref, a release candidate before the first release, the version, lint, the tests, the package check): nothing was published and nothing was tagged. Fix the cause on the branch you ran and start a new run. It has a new run number, so the version skips a number, which is fine.
 - **The publish step** (a `401` or `403` from the registry, a token that expired, `EOTP`, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
 - **The publish step says `EOTP`** ("This operation requires a one-time password"): the token was made without the "bypass 2FA" option. Create a new token with it, put it in `NPM_TOKEN`, use "Re-run failed jobs", and revoke the old token on npmjs.com.
-- **The publish worked but the tag job failed:** the version is on npm and has no tag. Use "Re-run failed jobs" on the same run, which runs only the tag job. Or tag by hand: `git tag v<version> <sha> && git push origin v<version>`, with the commit that the run used. Do not start a new run, because it would publish another version.
+- **The publish worked but the tag job failed:** the version is on npm and has no GitHub release, and maybe no tag. Use "Re-run failed jobs" on the same run, which runs only the tag job. It works whether or not the tag is there. Or create both by hand: `gh release create v<version> --target <sha> --title v<version> --generate-notes`, with the full SHA of the commit that the run used. Do not start a new run, because it would publish another version.
 - **The version was published but is wrong:** the number can never be used again, even after an unpublish. Start a new run with the fix, which publishes the next patch version. Within 72 hours of the publish, and if no other package depends on it, `npm unpublish spec-driven-test-client@<version>` removes it. Otherwise run `npm deprecate spec-driven-test-client@<version> "<what to use instead>"`. The provenance statement stays in the public log.
-- **Only the GitHub release is missing:** create it by hand. The package does not depend on it.
+- **The tag is there and the GitHub release is not** (it was deleted, for example): `gh release create v<version> --verify-tag --title v<version> --generate-notes`. The package does not depend on it.
 
 ## The `0.0.0-stage` version
 
@@ -119,4 +119,4 @@ Trusted publishing needs npm 11.5.1 or later and a GitHub-hosted runner, which t
 ## Not here yet
 
 - The `./testing` subpath and the `vitest` peer dependency: slice C.
-- Versions chosen by the spec diff, the changelog and the GitHub release made from it: Phase 5.
+- Versions chosen by the spec diff, the changelog and release notes written from it: Phase 5.
