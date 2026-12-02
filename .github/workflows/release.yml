@@ -2,16 +2,18 @@ name: Release
 
 # Publishes the package to npm. See docs/publishing.md.
 #
-# - Run it by hand (Actions, Release, Run workflow) on main with "publish" ticked to release. The version is the major and minor of package.json
-#   and the run number of this workflow as the patch, such as 0.1.35. After the publish succeeds, the workflow tags the commit v0.1.35.
-# - Run by hand without "publish", or on any other branch, it runs every step but ends with `npm publish --dry-run`. So does a pull request that
-#   changes this file.
+# Run it by hand (Actions, Release, Run workflow) with "publish" ticked:
+# - On main it releases the final version: the major and minor of package.json and the run number of this workflow as the patch, such as 0.1.35.
+#   It is published as the `latest` version. After the publish succeeds, the workflow tags the commit v0.1.35.
+# - On any other branch it publishes a release candidate, such as 0.1.35-rc, as the `rc` version. It is never `latest` and it gets no git tag. A
+#   project installs it with spec-driven-test-client@rc to try a change before it is released.
+# Without "publish", and on a pull request that changes this file, it runs every step but ends with `npm publish --dry-run`.
 
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the package. Only from main. Without it, the last step is a dry run.
+        description: Publish the package. From main it is the final version, from any other branch a release candidate. Without it, the last step is a dry run.
         type: boolean
         default: false
   pull_request:
@@ -33,14 +35,17 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      # `true` on every ref but main, so it is a release candidate. The version and the two npm publish commands read this one value.
+      RC: ${{ github.ref != 'refs/heads/main' && 'true' || '' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
 
     steps:
-      - name: Refuse a publish from any branch but main
-        if: inputs.publish && github.ref != 'refs/heads/main'
+      - name: Refuse a publish from anything but a branch
+        if: inputs.publish && github.ref_type != 'branch'
         run: |
-          echo "::error::A release is published from main only. This run is on $GITHUB_REF."
+          echo "::error::A release is published from a branch. This run is on $GITHUB_REF."
           exit 1
 
       - uses: actions/checkout@v7
@@ -53,12 +58,12 @@ jobs:
       - name: Set the version from package.json and the run number
         id: version
         run: |
-          VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER")
+          VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER" ${RC:+--rc})
           npm version "$VERSION" --no-git-tag-version
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Check that the version has no tag yet
-        if: inputs.publish
+        if: inputs.publish && github.ref == 'refs/heads/main'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -84,17 +89,17 @@ jobs:
 
       - name: Dry run of the publish
         if: ${{ !inputs.publish }}
-        run: npm publish --dry-run
+        run: npm publish --dry-run ${RC:+--tag rc}
 
       - name: Publish
         if: inputs.publish
-        run: npm publish --provenance --access public
+        run: npm publish --provenance --access public ${RC:+--tag rc}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   tag:
     needs: release
-    if: inputs.publish
+    if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
