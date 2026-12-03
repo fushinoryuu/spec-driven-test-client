@@ -90,7 +90,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 
 - **The name** is `spec-driven-test-client`, unscoped (free on npm on 2026-11-29). npm accepted it, so the fallback `@fushinoryuu/spec-driven-test-client` was not needed. The registry is public npm, and the license, `GPL-3.0-only`, is public with the package (decision record 0006).
 - **`0.1.x` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
-- **Versions** (ALP-38). A person sets the major and the minor, and the release workflow sets the patch to its run number, so the first version is not `0.1.0`. `main` publishes the final version, and another branch can publish a `-rc` release candidate (decision record 0006).
+- **Versions** (ALP-38). A person sets the major and the minor in repository variables, and the release workflow sets the patch to its run number, so the first version is not `0.1.0`. `main` publishes the final version, and another branch can publish a `-rc` release candidate (decision record 0006).
 - **`dev` base URLs are not known in advance.** A run of the backend deploys and destroys the stage, so until the stage manifest exists (slice E), the per-service base URL comes from an environment variable and the `local` stage keeps the mocks' URLs.
 - **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks, and the same file can run against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
 
@@ -155,9 +155,9 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Done (ALP-35): the guard in the transport, the unlock by `TESTCLIENT_ALLOW_PROTECTED_WRITES=1` and `allowProtectedWrites: true` together, the loud log of an allowed write, and the startup message.
     - Left: the per-test marker (slice C) and the refusal in global setup (slices C and E).
 - [x] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published (slice A)
-    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` at `0.1.0` and no longer private. The patch of a release is the run number of the workflow, the workflow makes the tag, and a branch can publish a `-rc` release candidate. `0.1.9`, the first version, was published on 2026-12-02.
+    - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` no longer private. The major and minor of a release are repository variables, the patch is the run number of the workflow, the workflow makes the tag, and a branch can publish a `-rc` release candidate. `0.1.9`, the first version, was published on 2026-12-02.
 - [x] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
-    - Done (ALP-38): the `tag` job of `release.yml` does it, with a unit test. It has not run yet. The next release is its first run, because a pull request skips that job.
+    - Done (ALP-38): the `github-release` job of `release.yml` does it, with a unit test. It has not run yet. The next release is its first run, because a pull request skips that job.
 - [ ] The release workflow publishes with npm trusted publishing and no token, before npm ends publishing with the current token in January 2027 (slice A, ALP-39)
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 
@@ -183,7 +183,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Left: the example consumer job and the recipe (slice E), the spec pull request job (after slice E), and the example suites against the stub service.
 - [ ] Semver rules driven by spec diff, changelog entry per release (after slice E)
 - [ ] Release workflow finished (next version from the spec diff, GitHub release from the changelog entry) and an example consumer project that installs the published package. The build and the first `0.x` publish are slice A (slice E: the example consumer; after slice E: the finished release workflow)
-    - Done (ALP-38): the release workflow that slice A needs, with the major and minor set by hand, the run number as the patch, and a GitHub release with generated notes.
+    - Done (ALP-38): the release workflow that slice A needs, with the major and minor set by hand in repository variables, the run number as the patch, and a GitHub release with generated notes.
     - Left: the example consumer (slice E), and the next version from the spec diff and the release notes from the changelog (after slice E).
 - [ ] Generator upgrade workflow: separate pull requests, drift check on the hey-api version and `openapi-ts.config.mjs`, tooling entries in the changelog (after slice E)
 - [ ] Scripted demo: v1.0.0, v1.1.0 (non-breaking), `v2` added beside `v1` (non-breaking for the library), then `v1` retired (breaking) (after slice E)

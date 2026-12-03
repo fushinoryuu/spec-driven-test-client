@@ -1,9 +1,11 @@
 name: Release
+run-name: Release v${{ vars.MAJOR_VERSION }}.${{ vars.MINOR_VERSION }}.${{ github.run_number }}${{ github.ref != 'refs/heads/main' && '-rc' || '' }}
 
 # Publishes the package to npm. See docs/publishing.md.
 #
 # Run it by hand (Actions, Release, Run workflow) with "publish" ticked:
-# - On main it releases the final version: the major and minor of package.json and the run number of this workflow as the patch, such as 0.1.35.
+# - On main it releases the final version: the major and minor from the repository variables MAJOR_VERSION and MINOR_VERSION and the run number
+#   of this workflow as the patch, such as 0.1.35. The version in package.json is not used.
 #   It is published as the `latest` version. After the publish succeeds, the workflow creates the GitHub release v0.1.35 and its
 #   tag on the commit, with notes that GitHub generates from the pull requests merged since the last release.
 # - On any other branch it publishes a release candidate, such as 0.1.35-rc, as the `rc` version. It is never `latest` and it gets no git tag or GitHub release. A
@@ -20,7 +22,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
-      - scripts/check-release.ts
+
+env:
+  NEW_PACKAGE_VERSION: "${{ vars.MAJOR_VERSION }}.${{ vars.MINOR_VERSION }}.${{ github.run_number }}${{ github.ref != 'refs/heads/main' && '-rc' || '' }}"
+  RC: ${{ github.ref != 'refs/heads/main' && 'true' || '' }}
 
 permissions:
   contents: read
@@ -36,11 +41,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      # `true` on every ref but main, so it is a release candidate. The version and the two npm publish commands read this one value.
-      RC: ${{ github.ref != 'refs/heads/main' && 'true' || '' }}
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ env.NEW_PACKAGE_VERSION }}
 
     steps:
       - name: Refuse a publish from anything but a branch
@@ -57,19 +59,11 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      - name: Work out the version from package.json and the run number
-        id: version
-        run: |
-          VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER" ${RC:+--rc})
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Check that the version has no tag yet
         if: inputs.publish && github.ref == 'refs/heads/main'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::The tag v$VERSION exists, so that version was released. Start a new run."
+          if git ls-remote --exit-code --tags origin "refs/tags/v$NEW_PACKAGE_VERSION" > /dev/null; then
+            echo "::error::The tag v$NEW_PACKAGE_VERSION exists, so that version was released. Start a new run."
             exit 1
           fi
 
@@ -85,11 +79,9 @@ jobs:
 
       - run: npm test
 
-      # The version is written only after the tests, because some of them read the version of package.json as it is committed.
+      # The version is written after the tests, so they run on the code as it is committed.
       - name: Write the version into the package
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version
+        run: npm version "$NEW_PACKAGE_VERSION" --no-git-tag-version
 
       - name: Build the package, install the tarball into an empty project and run one call
         run: npm run check:package
@@ -104,19 +96,21 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-  tag:
+  # A job of its own, so only this one can write to the repository, and "Re-run failed jobs" does not publish again.
+  github-release:
     needs: release
     if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
+    env:
+      # The version that the release job published, not worked out again, so a variable changed in between cannot move the tag.
+      NEW_PACKAGE_VERSION: ${{ needs.release.outputs.version }}
 
     steps:
-      # One command makes the tag and the release. It also works when the tag is there already, so "Re-run failed jobs" is safe. The job has
-      # no checkout, so --repo names the repository.
+      # The job has no checkout, so --repo names the repository.
       - name: Create the GitHub release and tag the commit that was published
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.release.outputs.version }}
-        run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+        run: gh release create "v$NEW_PACKAGE_VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$NEW_PACKAGE_VERSION" --generate-notes
