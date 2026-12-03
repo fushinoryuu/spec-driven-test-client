@@ -7,6 +7,7 @@ Recurring gaps in this repo. The `/qa-review` skill reads the list below as a ch
 - **A decision record or design doc made stale by a code change.** When the ticket says a change to a design is a change to its record (for example the call shape and decision record 0010), check that the record was updated in the same PR. Compare the return shape, the field names and the helper behavior in the record with the code and `docs/client-api.md`.
 - **A timeout or abort that fires after the response headers arrive.** The generated hey-api client reports a failed body read as `error` next to a defined `response`. Code that treats "a response is present" as "no failure" returns the error object as `data` for a non-2xx status. Check that a timeout, an abort or a dropped connection while the body is read ends in the library error for every status.
 - **Release docs that rely on an outside service's rules.** npm's token types and dist-tag behavior change on npm's side, so a statement that was true when written can be wrong or about to expire. Check such claims against the service's current docs, and read the log of the publish dry run for `npm notice` warnings.
+- **A release or deploy that depends on a setting outside git.** A repository variable can change what gets published with no diff to review. Compare the live values (`gh variable list`) with what the docs, roadmap and PR description say will be published, and check how the workflow handles a missing or mistyped value.
 
 ## Test Gaps
 
