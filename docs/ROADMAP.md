@@ -157,7 +157,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [x] Build to `dist/` with type declarations, a release workflow with a tarball dry run, the registry confirmed (decision record 0006), and the first `0.x` version published (slice A)
     - Done (ALP-37): the build to `dist/` with declarations, the tarball check from an empty project, and its CI step. Done (ALP-38): the registry confirmed (decision record 0006 is Accepted), the release workflow, `docs/publishing.md`, and `package.json` no longer private. The major and minor of a release are repository variables, the patch is the run number of the workflow, the workflow makes the tag, and a branch can publish a `-rc` release candidate. `0.1.9`, the first version, was published on 2026-12-02.
 - [x] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
-    - Done (ALP-38): the `github-release` job of `release.yml` does it, with a unit test. It has not run yet. The next release is its first run, because a pull request skips that job.
+    - Done (ALP-38): the `github-release` job of `release.yml` does it, with a unit test. Its first run is the release that merging the ALP-38 clean-up pull request starts. A pull request skips that job, so that run is the first test of it.
 - [ ] The release workflow publishes with npm trusted publishing and no token, before npm ends publishing with the current token in January 2027 (slice A, ALP-39)
 - [ ] Unit tests for all of the above (with each slice, for the boxes it takes)
 
@@ -196,5 +196,5 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
 - [ ] Short demo recording or annotated transcript (after slice E)
 - [ ] Measured claims (time to add an endpoint, hand-written vs generated lines) (after slice E)
 - [ ] Repo hygiene, AWS teardown instructions (after slice E)
-    - Done: the license file, and the repository description and topics.
+    - Done: the license file, the repository description and topics, and a secret scan of every pull request.
     - Left: the rest of the repo hygiene list in Phase 6, including the AWS teardown instructions.
