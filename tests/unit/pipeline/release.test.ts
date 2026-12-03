@@ -44,8 +44,13 @@ describe('the release workflow', () => {
         expect(workflow.on.push?.branches).toEqual(['main']);
     });
 
-    it('releases on a push that changes what goes into the package, or the workflow', () => {
-        expect(workflow.on.push?.paths?.slice().sort()).toEqual(['.github/workflows/release.yml', 'README.md', 'config/**', 'package.json', 'src/**', 'tsconfig.build.json', 'tsconfig.json']);
+    it('releases on a push that changes what goes into the package, or the workflow', async () => {
+        const paths = workflow.on.push?.paths ?? [];
+        const manifest = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8')) as { files: string[] };
+
+        expect(paths.slice().sort()).toEqual(['.github/workflows/release.yml', 'LICENSE', 'README.md', 'config/**', 'package.json', 'src/**', 'tsconfig.build.json', 'tsconfig.json']);
+        // Every file that package.json puts in the tarball. `dist` is built, from the sources and settings listed above.
+        for (const file of manifest.files.filter((entry) => entry !== 'dist')) expect(paths, file).toContain(file);
     });
 
     it('queues publishes one at a time, and keeps the runs of pull requests out of that queue', () => {
@@ -81,6 +86,20 @@ describe('the release workflow', () => {
 
         expect(condition(guard.if)).toBe("github.ref_type == 'tag'");
         expect(guard.run).toContain('exit 1');
+    });
+
+    it('fails the run unless the version is a strict MAJOR.MINOR.PATCH, before it looks for the tag or installs anything', () => {
+        const check = steps.findIndex((step) => step.name === 'Check that the version is well formed');
+        const script = steps[check]!.run!;
+        // The pattern of the step itself, so what it accepts is tested without a shell. It reads the same in bash and in JavaScript.
+        const pattern = new RegExp(/=~ (\S+) \]\]/.exec(script)![1]!);
+
+        for (const version of ['0.1.13', '0.1.13-rc', '12.0.1204']) expect(pattern.test(version), version).toBe(true);
+        for (const version of ['v0.1.13', '0.02.13', '02.1.13', '0..13', '..13', '0.1 .13', '0.1.13 ', '0.1.13-rc.1', '0.1', '']) expect(pattern.test(version), version).toBe(false);
+        expect(script).toContain('if ! [[ "$NEW_PACKAGE_VERSION" =~ ');
+        expect(script).toMatch(/then\s[\s\S]*exit 1[\s\S]*fi/);
+        expect(check).toBeLessThan(indexOfRun('ls-remote --exit-code --tags'));
+        expect(check).toBeLessThan(indexOfRun('npm ci'));
     });
 
     it('fails a final release whose tag exists, before it installs or runs anything', () => {

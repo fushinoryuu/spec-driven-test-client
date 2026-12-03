@@ -59,7 +59,7 @@ To try a change from a branch before it is released, install its release candida
 1. Have an npm account with two-factor authentication.
 2. Create a granular access token on npmjs.com with read and write permission for packages, the "bypass 2FA" option (a workflow cannot type a code), and an expiry (90 days is the longest npm allows). The form on npmjs.com lists only packages that exist, so until the first publish the token cannot be limited to this one. Limit it to this package for the next token.
 3. Add it to the repository as the secret `NPM_TOKEN` (Settings, Secrets and variables, Actions). It is never written in a file, a commit, a pull request or a log. The workflow gives it to the publish step only.
-4. Set the repository variables `MAJOR_VERSION` and `MINOR_VERSION` (the Variables tab of the same page). Today they are `0` and `1`.
+4. Set the repository variables `MAJOR_VERSION` and `MINOR_VERSION` (the Variables tab of the same page). Each is a whole number, such as `0` and `1`. `gh variable list` shows what they hold now.
 
 **This way of logging in ends in January 2027.** [npm will remove](https://docs.npmjs.com/about-access-tokens) publishing new versions directly with a granular token that bypasses 2FA (checked on 2026-12-02, no day is given). The [switch to trusted publishing](#switching-to-trusted-publishing) (ALP-39) has to happen before then.
 
@@ -75,14 +75,14 @@ Every run of the Release workflow publishes, except on a pull request. There is 
 | Actions, Release, Run workflow, on any other branch | A [release candidate](#release-candidates)      |
 | Run workflow on a tag                               | Refused                                         |
 
-The paths are what goes into the package and the workflow: `src/`, `config/`, `package.json`, `tsconfig.json`, `tsconfig.build.json`, `README.md` and `.github/workflows/release.yml`. So merging a pull request that changes one of them publishes, with nothing more to press. A change to `package.json` counts even when the package comes out the same, such as an update of a development dependency.
+The paths are what goes into the package and the workflow: `src/`, `config/`, `package.json`, `tsconfig.json`, `tsconfig.build.json`, `README.md`, `LICENSE` and `.github/workflows/release.yml`. So merging a pull request that changes one of them publishes, with nothing more to press. A change to `package.json` counts even when the package comes out the same, such as an update of a development dependency.
 
 ### A final release
 
-1. **Choose the major and the minor**, before you merge. Most releases need no change, because the run number makes a new patch version. To start a new minor or major version, raise the repository variable: `gh variable set MINOR_VERSION --body 2`, or Settings, Secrets and variables, Actions, Variables. It applies at once, to every run after it. No pull request is involved and git does not record it, so the tags and releases are the history. The name of a run shows the version it builds.
+1. **Choose the major and the minor**, before you merge. Most releases need no change, because the run number makes a new patch version. To start a new minor or major version, raise the repository variable: `gh variable set MINOR_VERSION --body <number>`, or Settings, Secrets and variables, Actions, Variables. It applies at once, to every run after it. No pull request is involved and git does not record it, so the tags and releases are the history. The name of a run shows the version it builds.
 2. **Look at the tarball** ([the dry run](#the-dry-run), below) and check the Release run of the pull request. A published version cannot be fully taken back.
 3. **Merge into `main`.** To release without a change to one of the paths, use Run workflow on `main`. It publishes at once. The workflow:
-    1. Builds the version from the two variables and its run number, and stops if a tag for that version already exists.
+    1. Builds the version from the two variables and its run number. It stops if that is not a plain `MAJOR.MINOR.PATCH`, or if a tag for it already exists.
     2. Runs lint, the format check, the typecheck, `generate:check` and the tests. Then it writes the version into `package.json` (not committed) and runs `npm run check:package`.
     3. Publishes with provenance, only if all of those passed.
     4. Creates the GitHub release `v<version>` and its tag on the commit, in a second job that starts only after the publish worked. GitHub generates the notes from the pull requests merged since the last release.
@@ -109,7 +109,7 @@ To look at the tarball yourself, run `npm run build` and then `npm pack --dry-ru
 
 Look at which step of the Release run failed.
 
-- **A step before the publish** (the ref, the tag check, lint, the tests, writing the version, the package check): nothing was published and nothing was tagged. A missing or mistyped version variable fails the step that writes the version. Fix the cause and start a new run, by merging the fix or with Run workflow. It has a new run number, so the version skips a number, which is fine.
+- **A step before the publish** (the ref, the version check, the tag check, lint, the tests, the package check): nothing was published and nothing was tagged. A missing or mistyped version variable, such as `v1` or `02`, fails the version check at the start. Fix the cause and start a new run, by merging the fix or with Run workflow. It has a new run number, so the version skips a number, which is fine.
 - **A publish run was cancelled while it waited:** publishes run one at a time, and GitHub keeps only the newest waiting one. A newer run on `main` holds the older changes too. If a release candidate replaced a waiting run of `main`, use Run workflow on `main`.
 - **The publish step** (a `401` or `403` from the registry, a token that expired, `EOTP`, or from January 2027 a token that npm no longer lets publish): npm accepts a version in one request, so a failed publish leaves nothing behind, and nothing is tagged. Fix the cause (a new token in `NPM_TOKEN`), then use "Re-run failed jobs" on the same run. It keeps the run number, so it publishes the same version.
 - **The publish step says `EOTP`** ("This operation requires a one-time password"): the token was made without the "bypass 2FA" option. Create a new token with it, put it in `NPM_TOKEN`, use "Re-run failed jobs", and revoke the old token on npmjs.com.
