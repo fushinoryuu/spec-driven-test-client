@@ -12,11 +12,14 @@ vi.setConfig({ testTimeout: 60_000 });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const run = promisify(execFile);
 
-// The variables of the shell, minus the ones that vitest sets in its own workers, and the ones that change how the child prints or measures:
-// CI sets FORCE_COLOR, which puts escape codes inside "Tests  7 passed", and `--coverage` sets NODE_V8_COVERAGE, which would make the child
-// write into the coverage of this run. A test adds its own variables on top.
+// The variables of the shell, minus the ones that vitest sets in its own workers, and the ones that change how the child prints, measures or
+// reports: CI sets FORCE_COLOR, which puts escape codes inside "Tests  7 passed", `--coverage` sets NODE_V8_COVERAGE, which would make the
+// child write into the coverage of this run, and GitHub Actions sets GITHUB_ACTIONS and GITHUB_STEP_SUMMARY, with which the child would write
+// annotations and a report into the summary of the job. Some of these runs are meant to fail. A test adds its own variables on top.
+const LEFT_OUT = ['TEST_ENV', 'FORCE_COLOR', 'NODE_V8_COVERAGE', 'GITHUB_ACTIONS', 'GITHUB_STEP_SUMMARY'];
+
 function environment(extra: Record<string, string>): Record<string, string> {
-    const kept = Object.entries(process.env).filter(([name, value]) => value !== undefined && !name.startsWith('VITEST') && !name.startsWith('TESTCLIENT_') && !['TEST_ENV', 'FORCE_COLOR', 'NODE_V8_COVERAGE'].includes(name));
+    const kept = Object.entries(process.env).filter(([name, value]) => value !== undefined && !name.startsWith('VITEST') && !name.startsWith('TESTCLIENT_') && !LEFT_OUT.includes(name));
     return { ...Object.fromEntries(kept as [string, string][]), NO_COLOR: '1', ...extra };
 }
 

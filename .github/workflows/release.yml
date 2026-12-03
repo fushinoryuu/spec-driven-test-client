@@ -1,31 +1,47 @@
 name: Release
+run-name: Release v${{ vars.MAJOR_VERSION }}.${{ vars.MINOR_VERSION }}.${{ github.run_number }}${{ github.ref != 'refs/heads/main' && '-rc' || '' }}
 
 # Publishes the package to npm. See docs/publishing.md.
 #
-# Run it by hand (Actions, Release, Run workflow) with "publish" ticked:
-# - On main it releases the final version: the major and minor of package.json and the run number of this workflow as the patch, such as 0.1.35.
-#   It is published as the `latest` version. After the publish succeeds, the workflow tags the commit v0.1.35.
-# - On any other branch it publishes a release candidate, such as 0.1.35-rc, as the `rc` version. It is never `latest` and it gets no git tag. A
-#   project installs it with spec-driven-test-client@rc to try a change before it is released. The first publish of all must be from main.
-# Without "publish", and on a pull request that changes this file, it runs every step but ends with `npm publish --dry-run`.
+# Every run publishes, except on a pull request. There is no switch, and a published version cannot be fully taken back.
+# - A push to main that changes one of the paths below, or "Run workflow" on main, releases the final version: the major and minor from the
+#   repository variables MAJOR_VERSION and MINOR_VERSION and the run number of this workflow as the patch, such as 0.1.35. The version in
+#   package.json is not used. It is published as the `latest` version. After the publish succeeds, the workflow creates the GitHub release
+#   v0.1.35 and its tag on the commit, with notes that GitHub generates from the pull requests merged since the last release.
+# - "Run workflow" on any other branch publishes a release candidate, such as 0.1.35-rc, as the `rc` version. It is never `latest` and it gets
+#   no git tag or GitHub release. A project installs it with spec-driven-test-client@rc to try a change before it is released.
+# - A pull request to main runs every step but ends with `npm publish --dry-run`.
 
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish the package. From main it is the final version, from any other branch a release candidate. Without it, the last step is a dry run.
-        type: boolean
-        default: false
   pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
     paths:
+      # What goes into the package, and this file.
       - .github/workflows/release.yml
-      - scripts/check-release.ts
+      - src/**
+      - config/**
+      - package.json
+      - tsconfig.json
+      - tsconfig.build.json
+      - README.md
+      - LICENSE
+
+env:
+  NEW_PACKAGE_VERSION: "${{ vars.MAJOR_VERSION }}.${{ vars.MINOR_VERSION }}.${{ github.run_number }}${{ github.ref != 'refs/heads/main' && '-rc' || '' }}"
+  RC: ${{ github.ref != 'refs/heads/main' && 'true' || '' }}
 
 permissions:
   contents: read
 
+# Publishes run one at a time. A pull request has a group of its own, because GitHub keeps only one waiting run in a group, and its dry run
+# would cancel a publish that is waiting.
 concurrency:
-  group: release
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: false
 
 jobs:
@@ -35,50 +51,38 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      # `true` on every ref but main, so it is a release candidate. The version and the two npm publish commands read this one value.
-      RC: ${{ github.ref != 'refs/heads/main' && 'true' || '' }}
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ env.NEW_PACKAGE_VERSION }}
 
     steps:
       - name: Refuse a publish from anything but a branch
-        if: inputs.publish && github.ref_type != 'branch'
+        if: github.ref_type == 'tag'
         run: |
           echo "::error::A release is published from a branch. This run is on $GITHUB_REF."
           exit 1
+
+      # The two variables are typed by hand. npm would clean up a value such as v0 or 02 and publish the result, while the tag and the GitHub
+      # release would keep the text as it was typed.
+      - name: Check that the version is well formed
+        run: |
+          if ! [[ "$NEW_PACKAGE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc)?$ ]]; then
+            echo "::error::The version is \"$NEW_PACKAGE_VERSION\". Set the repository variables MAJOR_VERSION and MINOR_VERSION to whole numbers, such as 0 and 1."
+            exit 1
+          fi
 
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: npm
           registry-url: https://registry.npmjs.org
 
-      # npm may give the first version of a new package the `latest` tag, whatever tag it is published with. So a release candidate waits
-      # until a final version is out. The step also stops when npm cannot be reached.
-      - name: Refuse a release candidate while the package is not on npm
-        if: inputs.publish && github.ref != 'refs/heads/main'
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          if ! npm view "$NAME" version > /dev/null; then
-            echo "::error::$NAME was not found on npm. Publish the first version from main, then publish release candidates."
-            exit 1
-          fi
-
-      - name: Work out the version from package.json and the run number
-        id: version
-        run: |
-          VERSION=$(node scripts/check-release.ts "$GITHUB_RUN_NUMBER" ${RC:+--rc})
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Check that the version has no tag yet
-        if: inputs.publish && github.ref == 'refs/heads/main'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
+        if: github.ref == 'refs/heads/main'
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" > /dev/null; then
-            echo "::error::The tag v$VERSION exists, so that version was released. Start a new run."
+          if git ls-remote --exit-code --tags origin "refs/tags/v$NEW_PACKAGE_VERSION" > /dev/null; then
+            echo "::error::The tag v$NEW_PACKAGE_VERSION exists, so that version was released. Start a new run."
             exit 1
           fi
 
@@ -94,36 +98,38 @@ jobs:
 
       - run: npm test
 
-      # The version is written only after the tests, because some of them read the version of package.json as it is committed.
+      # The version is written after the tests, so they run on the code as it is committed.
       - name: Write the version into the package
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version
+        run: npm version "$NEW_PACKAGE_VERSION" --no-git-tag-version
 
       - name: Build the package, install the tarball into an empty project and run one call
         run: npm run check:package
 
       - name: Dry run of the publish
-        if: ${{ !inputs.publish }}
+        if: github.event_name == 'pull_request'
         run: npm publish --dry-run ${RC:+--tag rc}
 
       - name: Publish
-        if: inputs.publish
+        if: github.event_name != 'pull_request'
         run: npm publish --provenance --access public ${RC:+--tag rc}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-  tag:
+  # A job of its own, so only this one can write to the repository, and "Re-run failed jobs" does not publish again.
+  github-release:
     needs: release
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
+    env:
+      # The version that the release job published, not worked out again, so a variable changed in between cannot move the tag.
+      NEW_PACKAGE_VERSION: ${{ needs.release.outputs.version }}
 
     steps:
-      - name: Tag the commit that was published
+      # The job has no checkout, so --repo names the repository.
+      - name: Create the GitHub release and tag the commit that was published
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.release.outputs.version }}
-        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA"
+        run: gh release create "v$NEW_PACKAGE_VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$NEW_PACKAGE_VERSION" --generate-notes

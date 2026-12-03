@@ -27,7 +27,7 @@ This document is the detailed task list. The work is built in slices that follow
 - No hand-written code per endpoint. Adding an operation to a spec adds it to the facade automatically.
 - Environment, auth, and safety handled in one place, not in every test.
 - A call shape that suits tests: one request object in, `{ ok, status, headers, data }` out, and no throw on HTTP error statuses (decision record 0010).
-- The package can be built and published as `0.x` versions, so a project outside this repository can install it and the release path is proven early. A person sets the major and the minor, and the release workflow sets the patch to its run number, until Phase 5 chooses them from the spec diff.
+- The package can be built and published as `0.x` versions, so a project outside this repository can install it and the release path is proven early. A person sets the major and the minor in repository variables, and the release workflow sets the patch to its run number, until Phase 5 chooses them from the spec diff.
 
 ## Deliverables
 
@@ -43,7 +43,7 @@ This document is the detailed task list. The work is built in slices that follow
 | Public exports                                                  | `src/index.ts`                                                                                           |
 | Build and packaging config                                      | `package.json` (`exports`, `files`, scripts), `tsconfig.build.json`                                      |
 | Package check (tarball contents, empty-project install)         | `scripts/check-package.ts`, `tests/unit/pipeline/package.test.ts`, a CI step                             |
-| Release workflow, with the version of a release                 | `.github/workflows/release.yml`, `scripts/check-release.ts`, `tests/unit/pipeline/release.test.ts`       |
+| Release workflow, with the version of a release                 | `.github/workflows/release.yml`, `tests/unit/pipeline/release.test.ts`                                   |
 | Publishing guide (name, registry, `0.x` release steps, dry run) | `docs/publishing.md`                                                                                     |
 | Unit tests                                                      | `tests/unit/client/`                                                                                     |
 | API reference doc (including versioned services)                | `docs/client-api.md`                                                                                     |
@@ -259,6 +259,8 @@ test('express shipping is offered', async ({ api, flags }) => {
 These come from the spec review in ALP-12 (see the review section of [backend-contract.md](../backend-contract.md#review-of-the-drafts-as-generator-input-alp-12)). The generator does not cover them.
 
 - [ ] **Response headers.** The generated types describe bodies only, so `Retry-After` (seconds, on the 503) and `Location` (on the 201 of `createCustomer`, `addAddress` and `createOrder`) have no type. The `headers` of a call result are read at run time. Provide a small helper for `Retry-After`, which warm-up uses, and keep `Location` available to tests.
+    - Done (ALP-32): every call result has the response `headers`, so `Location` is available.
+    - Left: the `Retry-After` helper (slice B).
 - [ ] **A flag-off 404 looks like an unknown id.** `advanceShipment` answers 404 with the same `Problem` and problem `type` whether the simulation flag is off or the shipment does not exist, and the API does not report the flag. A flag-aware test reads the flag state first and uses a shipment that exists, as in the example above.
 - [ ] **Caller types are in prose.** The specs say in text that `advanceShipment` and a `listOrders` call without `customerId` need the `admin` key. No machine-readable field says which key a route takes, so the test or the config chooses the caller type (`api.as('admin')`).
 - [ ] **`specVersions` is a string map.** Its keys are not typed, so the version check compares them with the spec file suffixes at run time (ALP-13).
@@ -282,20 +284,22 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 
 - [x] Build to a `dist/` folder with type declarations, including the generated clients of the registered services. Choose a build tool you can explain (plain `tsc` or a bundler such as tsup). `package.json` `exports` for the main entry. The `./testing` subpath and the `vitest` peer dependency arrive with the helpers in Phase 4. (ALP-37: plain `tsc`, `tsconfig.build.json`, `rewriteRelativeImportExtensions`, see [docs/publishing.md](../publishing.md).)
 - [x] Confirm the registry in decision record 0006 (public npm or GitHub Packages), checking name availability, install friction, provenance support and cost at that time, and set the record's status to Accepted. Remove `"private": true` only in the pull request that does the first publish. (ALP-38: the record is Accepted with the facts of 2026-12-01 and 2026-12-02, `"private": true` is removed and `package.json` is at `0.1.0`.)
-- [ ] Release workflow (`release.yml`): started by hand, it builds, runs lint, format check, typecheck, the unit tests and `generate:check`, then publishes with provenance if the registry supports it, and tags the commit. Registry credentials are repository secrets, never in files.
-    - Done (ALP-38): `.github/workflows/release.yml` and `scripts/check-release.ts`, with unit tests. It is started by hand with a "publish" switch. Without the switch, on any branch, and on a pull request that changes the workflow, it ends with `npm publish --dry-run`. With the switch, `main` publishes the final version and a second job tags the commit, and any other branch publishes a public release candidate (`0.1.35-rc`, npm tag `rc`, no git tag), which is refused while the package is not on npm. The token is the repository secret `NPM_TOKEN`, given to the publish step alone. The dry run passed on the ALP-38 pull request.
-    - Left: the first run with "publish" on (the maintainer adds the secret and runs it).
+- [x] Release workflow (`release.yml`): started by a push to `main` or by hand, it builds, runs lint, format check, typecheck, the unit tests and `generate:check`, then publishes with provenance if the registry supports it, and tags the commit. Registry credentials are repository secrets, never in files.
+    - Done (ALP-38): `.github/workflows/release.yml`, with unit tests. Every run publishes, except on a pull request to `main`, which ends with `npm publish --dry-run`. A push to `main` that changes the package or the workflow, or a run by hand on `main`, publishes the final version, and a second job creates the GitHub release and its tag. A run by hand on any other branch publishes a public release candidate (`0.1.35-rc`, npm tag `rc`, no git tag). The token is the repository secret `NPM_TOKEN`, given to the publish step alone. The dry run passed on the ALP-38 pull request. A publish started by a push to `main` first runs when the ALP-38 clean-up is merged.
+    - Done (ALP-38): the first publish, run by hand on `main`, published `0.1.9` with provenance and tagged `v0.1.9` (2026-12-02).
 - [ ] Switch the release workflow to npm trusted publishing, which needs no token (ALP-39). npm ends publishing with the current token in January 2027. It comes after the first publish, because the setting is made on a package that exists.
-- [ ] Versions: a person sets the major and the minor (`package.json` holds `MAJOR.MINOR.0`), and the release workflow sets the patch to its run number (`0.1.35`) and tags `v0.1.35`. A branch publishes a release candidate (`0.1.35-rc`) to try a change before it is released. While the major version is `0`, a breaking change may come in a minor version. Write the GitHub release notes by hand until Phase 5 generates them from the changelog.
+- [x] Versions: a person sets the major and the minor (the repository variables `MAJOR_VERSION` and `MINOR_VERSION`), and the release workflow sets the patch to its run number (`0.1.35`) and tags `v0.1.35`. A branch publishes a release candidate (`0.1.35-rc`) to try a change before it is released. While the major version is `0`, a breaking change may come in a minor version. Release notes come from GitHub until Phase 5 writes them from the changelog.
     - Done (ALP-38): the rule, the workflow that applies it, and `docs/publishing.md` with the steps.
-    - Left: the GitHub release notes of the first version, after the publish.
-- [ ] Dry run first: `npm pack` and inspect the tarball before the first real publish. It must hold built output and type declarations, with no secrets, `.env` files, `TODO.md`, test output, scratch folders or generator inputs. Published versions cannot be fully taken back.
+    - Done (ALP-38): `0.1.9` is published and tagged `v0.1.9`, with release notes written by hand. No release candidate has been published yet.
+- [x] The release workflow creates the GitHub release, with notes that GitHub generates, together with the tag (slice A)
+    - Done (ALP-38): the `github-release` job of `release.yml` does it, with a unit test. Its first run is the release that merging the ALP-38 clean-up pull request starts. A pull request skips that job, so that run is the first test of it.
+- [x] Dry run first: `npm pack` and inspect the tarball before the first real publish. It must hold built output and type declarations, with no secrets, `.env` files, `TODO.md`, test output, scratch folders or generator inputs. Published versions cannot be fully taken back.
     - Done (ALP-37): the script and the unit test that list the files of `npm pack --dry-run` and refuse anything but built output, declarations, `package.json`, the license and the README, and the clients of unregistered services.
-    - Done (ALP-38): the workflow ends with `npm publish --dry-run` when "publish" is unticked, and `docs/publishing.md` says what to look for in the tarball.
-    - Left: the maintainer's look at the tarball before the first real publish.
+    - Done (ALP-38): the workflow ends with `npm publish --dry-run` on a pull request, and `docs/publishing.md` says what to look for in the tarball.
+    - Done (ALP-38): the maintainer looked at the tarball before the first publish. The published `0.1.9` holds 95 files: built output, declarations, `package.json`, the license and the README.
 - [x] A check that the packed tarball works from outside the repository: install it into an empty project and typecheck one call such as `testclient.ordersService.v0.operations.getVersion()`. (ALP-37: `npm run check:package`, a CI step. It also runs the call.)
 - [x] `docs/publishing.md`: the package name, the registry, how to cut a `0.x` release, how to run the dry run, and how a project installs a version. (ALP-37: what the package holds, the build and the check of the package. ALP-38: the name, the registry, the release steps, the dry run, how a project installs a version, what to do if the publish fails, and the switch to trusted publishing.)
-- [ ] Hand-off: after the first publish, tell the backend project the package name, how to install it and which version to use. Until it adopts the package, its suites keep calling the API with plain `fetch`.
+- [x] Hand-off: after the first publish, tell the backend project the package name, how to install it and which version to use. Until it adopts the package, its suites keep calling the API with plain `fetch`. (ALP-38: a comment on BEP-55, the backend's ticket for adopting the package, on 2026-12-02.)
 
 ## Tasks
 
@@ -315,9 +319,8 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
     - Done (ALP-33): the version segment. Left: the per-version spec version check (slice C).
 - [ ] Implement the feature flag providers (static map, environment variable, LaunchDarkly, custom function) and helpers, and write decision record 0014.
 - [x] Export a ready-to-use default client for the common case. (`testclient`, built from `TEST_ENV` on first use.)
-- [ ] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
-    - Done (ALP-37): the build, the tarball check and the CI step. Done (ALP-38): the registry is confirmed, and the release workflow and `docs/publishing.md` are written.
-    - Left: the first publish and the hand-off (the maintainer).
+- [x] Build the package, confirm the registry, add the release workflow and publish the first `0.x` version (see Build and publish above).
+    - Done (ALP-37): the build, the tarball check and the CI step. Done (ALP-38): the registry is confirmed, the release workflow and `docs/publishing.md` are written, and `0.1.9` is published.
 - [ ] Write unit tests using a fake `fetch`, covering: environment selection order, unknown environment errors, each auth provider, token caching, redaction, retry rules, the guard, call normalization (HTTP error statuses do not throw), thrown transport errors, the facade's lazy construction, versioned services, and the flag providers (known and unknown flags, one lookup per flag per run, the LaunchDarkly provider against a fake `fetch` including rules it does not support, and the token never appearing in output).
     - Done (ALP-32): call normalization (HTTP error statuses do not throw), thrown transport errors (network, timeout, abort), and the helpers `expectStatus` and `expectProblem`.
     - Done (ALP-33): the facade's lazy construction and versioned services (`v0` and `v1` reach their own paths and share nothing).
@@ -325,7 +328,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
     - Done (ALP-34, part 1): environment selection order, an unknown environment, the base URL options and the variable, a stage with no URL, the key header on a protected route and not on an open one, a missing key, the key never in an error, and the default client.
     - Done (ALP-35): the guard (a write to `prod` is blocked before any network call, a read passes, a write passes only with both parts of the unlock and is logged, `dev` and `local` are not affected, and the message names the stage and the unlock and holds no key), and the startup message.
     - Done (ALP-37): the contents of the tarball (built output and declarations only, no unregistered client, no stray file).
-    - Done (ALP-38): the version of a release and a release candidate, and the guards of the release workflow.
+    - Done (ALP-38): the version of a release and a release candidate, when the release workflow publishes and when it only dry-runs, its guards, and the GitHub release it creates.
     - Left: the rest of the list, with each ticket that builds it.
 - [x] Add a type-level test (for example with `expectTypeOf` in vitest) confirming that `testclient.ordersService.v1.orders.createOrder` accepts the generated request type and returns the response object, with `data` typed from the generated models and narrowed by `ok`.
 
@@ -343,7 +346,7 @@ The package is published from slice A, as `0.x` versions, so publishing is exerc
 ## Risks and notes
 
 - **Publishing something private, or something broken.** A published version is public and cannot be fully taken back. Use the dry run, and prefer a registry-side check from an empty project before telling anyone to adopt a version.
-- **A version that is not the one in the repository.** The workflow sets the patch to its run number and does not commit it, so `package.json` reads `MAJOR.MINOR.0` while the package and the tag say `0.1.35`. The tag is the record of what was published. The workflow makes the tag itself, after the publish, so the two cannot differ.
+- **A version that is not the one in the repository.** The workflow builds the version from the repository variables and its run number and does not commit it, so `package.json` says nothing about what was published. The tag is the record of what was published. The workflow makes the tag itself, after the publish, so the two cannot differ.
 
 - **Type gymnastics.** Mapped types over generated modules can get complicated. Keep them small, tested with `expectTypeOf`, and fall back to a one-line-per-group registry if inference becomes brittle.
 - **Hiding too much.** A facade that swallows status codes or headers makes negative tests painful. The response object always carries the status and headers, so negative tests never need a separate raw call.

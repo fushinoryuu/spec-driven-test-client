@@ -7,10 +7,10 @@ The package is published on npm. The first version has the Orders service, and t
 ## Install
 
 ```sh
-npm install --save-dev --save-exact spec-driven-test-client
+npm install --save-dev spec-driven-test-client
 ```
 
-The package needs Node 26 or newer (see `engines`), no registry setting and no token. While the version is `0.x` a minor version may break a project, which is why `--save-exact` pins it.
+The package needs Node 26 or newer (see `engines`), no registry setting and no token. While the version is `0.x` a minor version may break a project. npm saves a range such as `^0.1.9`, which takes newer `0.1` versions and never `0.2.0`.
 
 Set the variables in [Environment variables](#environment-variables) for the stage you call: `TEST_ENV`, the base URL of the Orders service and the `tests` API key. Then call the service:
 
