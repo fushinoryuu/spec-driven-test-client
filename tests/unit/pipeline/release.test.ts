@@ -55,6 +55,8 @@ describe('the release workflow', () => {
     it('takes the major and minor from the repository variables and the patch from the run number, with -rc on every ref but main', () => {
         expect(workflow.env.NEW_PACKAGE_VERSION).toBe(VERSION);
         expect(workflow['run-name']).toBe(`Release v${VERSION}`);
+        // The release job has no env of its own, which would take over from the workflow's.
+        expect(release.env).toBeUndefined();
     });
 
     it('publishes a release candidate with the rc tag on every ref but main, so it never becomes latest', () => {
@@ -70,7 +72,8 @@ describe('the release workflow', () => {
         // The two conditions are opposites, so a run that is not a dry run always publishes. The GitHub release counts on that.
         expect(condition(real.if)).toBe("github.event_name != 'pull_request'");
         expect(condition(dry.if)).toBe("github.event_name == 'pull_request'");
-        expect(real.run).toContain('--provenance');
+        // The whole command, so nothing such as `|| true` can hide a failed publish from the GitHub release job.
+        expect(real.run).toBe('npm publish --provenance --access public ${RC:+--tag rc}');
     });
 
     it('never publishes from a tag, before it does anything else', () => {
@@ -100,11 +103,17 @@ describe('the release workflow', () => {
 
     it('runs every check of CI, and the tarball check, before the publish', () => {
         for (const command of ['npm run lint', 'npm run format:check', 'npm run typecheck', 'npm run generate:check', 'npm test', 'npm run check:package']) {
-            const index = indexOfRun(command);
+            // The whole command, so nothing such as `|| true` can hide a failed check.
+            const index = steps.findIndex((step) => step.run === command);
             expect(index, command).toBeGreaterThan(-1);
             expect(index, command).toBeLessThan(firstPublish);
-            expect(steps[index]!.if, command).toBeUndefined();
         }
+    });
+
+    it('switches off no step but by the conditions of the guards and the two publish steps', () => {
+        // An `if` on any other step could skip a check, or the writing of the version, and the run would still publish.
+        expect(steps.filter((step) => step.if !== undefined).map((step) => step.name)).toEqual(['Refuse a publish from anything but a branch', 'Check that the version has no tag yet', 'Dry run of the publish', 'Publish']);
+        expect(githubRelease.steps[0]!.if).toBeUndefined();
     });
 
     it('lets no step or job fail without failing the run, so a failed check or guard stops the publish', () => {
