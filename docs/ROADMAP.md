@@ -90,7 +90,7 @@ The work is built in vertical slices that follow the Storefront backend's slices
 
 - **The name** is `spec-driven-test-client`, unscoped (free on npm on 2026-11-29). npm accepted it, so the fallback `@fushinoryuu/spec-driven-test-client` was not needed. The registry is public npm, and the license, `GPL-3.0-only`, is public with the package (decision record 0006).
 - **`0.1.x` has the Orders service only.** The facade has an explicit registry, one entry per service, and the build includes only the registered services. The customers and shipping folders stay in `src/generated/`, checked in and drift-checked, and join the package in the slice that builds them (decision record 0004).
-- **Versions** (ALP-38). A person sets the major and the minor in repository variables, and the release workflow sets the patch to its run number, so the first version is not `0.1.0`. `main` publishes the final version, and another branch can publish a `-rc` release candidate (decision record 0006).
+- **Versions** (ALP-38). A person sets the major and the minor in repository variables, and the release workflow sets the patch to its run number, so the first version is not `0.1.0`. A push to `main` that changes the package publishes the final version, a pull request only dry-runs, and another branch can publish a `-rc` release candidate by hand (decision record 0006).
 - **`dev` base URLs are not known in advance.** A run of the backend deploys and destroys the stage, so until the stage manifest exists (slice E), the per-service base URL comes from an environment variable and the `local` stage keeps the mocks' URLs.
 - **The stub service is deferred** (after slice E). The first examples run against the spec-driven mocks, and the same file can run against a deployed `dev` stage. The example suites that only the stub can show (API versions, flags, idempotency, warm-up) wait for it.
 
@@ -183,7 +183,7 @@ The boxes are ticked slice by slice (see [Slices](#slices)): a box is ticked whe
     - Left: the example consumer job and the recipe (slice E), the spec pull request job (after slice E), and the example suites against the stub service.
 - [ ] Semver rules driven by spec diff, changelog entry per release (after slice E)
 - [ ] Release workflow finished (next version from the spec diff, GitHub release from the changelog entry) and an example consumer project that installs the published package. The build and the first `0.x` publish are slice A (slice E: the example consumer; after slice E: the finished release workflow)
-    - Done (ALP-38): the release workflow that slice A needs, with the major and minor set by hand in repository variables, the run number as the patch, and a GitHub release with generated notes.
+    - Done (ALP-38): the release workflow that slice A needs, with the major and minor set by hand in repository variables, the run number as the patch, a publish on every push to `main` that changes the package, and a GitHub release with generated notes.
     - Left: the example consumer (slice E), and the next version from the spec diff and the release notes from the changelog (after slice E).
 - [ ] Generator upgrade workflow: separate pull requests, drift check on the hey-api version and `openapi-ts.config.mjs`, tooling entries in the changelog (after slice E)
 - [ ] Scripted demo: v1.0.0, v1.1.0 (non-breaking), `v2` added beside `v1` (non-breaking for the library), then `v1` retired (breaking) (after slice E)
