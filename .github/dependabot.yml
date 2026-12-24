@@ -1,3 +1,5 @@
+# A version update waits until a release is 7 days old (cooldown), because a bad release is usually found and pulled within days.
+# Security updates do not wait.
 version: 2
 
 updates:
@@ -5,6 +7,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       # One pull request per week for routine dev tooling updates.
       # Major updates are not grouped, so each one gets its own pull request.
@@ -36,3 +40,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
