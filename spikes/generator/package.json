@@ -11,7 +11,7 @@
     "spike": "node run.ts"
   },
   "dependencies": {
-    "axios": "1.21.0",
+    "axios": "1.23.0",
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
